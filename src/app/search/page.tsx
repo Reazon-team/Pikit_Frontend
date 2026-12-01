@@ -1,89 +1,59 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { Search } from 'lucide-react';
 import { promptApi } from '@/lib/api';
 import PromptCard from '@/components/cards/PromptCard';
-import Pagination from '@/components/common/Pagination';
-import { PageResponse, PromptListItem } from '@/types';
+import { PromptGridSkeleton } from '@/components/skeletons/PromptCardSkeleton';
+import EmptyState from '@/components/common/EmptyState';
+import { useUIStore } from '@/stores/uiStore';
+import type { PromptListItem } from '@/types';
 
+// 검색 결과 페이지 (예전 주소 /search?q= 유지용). 평소에는 헤더의 통합 검색을 쓴다.
 function SearchContent() {
-  const searchParams = useSearchParams();
-  const q = searchParams.get('q') ?? '';
-  const [data, setData] = useState<PageResponse<PromptListItem> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const pageSize = 16;
+  const q = useSearchParams().get('q')?.trim() ?? '';
+  const openSearch = useUIStore((s) => s.openSearch);
+  const [items, setItems] = useState<PromptListItem[] | null>(null);
 
   useEffect(() => {
-    // 검색어가 바뀌면 페이지를 1로 리셋
-    setPage(1);
+    if (!q) return;
+    setItems(null);
+    promptApi
+      .search(q, 0, 48)
+      .then((r) => setItems(r.content))
+      .catch(() => setItems([]));
   }, [q]);
 
-  useEffect(() => {
-    if (!q.trim()) {
-      setData(null);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    // API는 0-based page를 기대하므로 page - 1
-    promptApi.search(q, page - 1, pageSize)
-      .then(setData)
-      .catch((err) => {
-        console.error('Search failed:', err);
-        setData(null);
-      })
-      .finally(() => setLoading(false));
-  }, [q, page]);
-
-  if (!q.trim()) {
+  if (!q)
     return (
-      <div className="mx-auto max-w-[1280px] px-4 py-20 text-center">
-        <p className="text-heading-md text-gr-200">검색어를 입력해주세요</p>
-      </div>
+      <EmptyState
+        icon={<Search size={24} />}
+        title="검색어를 입력해 주세요"
+        action={
+          <button type="button" onClick={openSearch} className="h-11 rounded-md bg-primary px-5 text-caption-lg-500 text-white">
+            검색하기
+          </button>
+        }
+      />
     );
-  }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-8 lg:px-6">
-      <h1 className="text-heading-lg text-gr-100 mb-6">
-        &apos;<span className="text-primary">{q}</span>&apos; 검색 결과
-        {data && (
-          <span className="text-body-400 text-gr-300 ml-3 font-normal">
-            {data.totalElements ?? 0}개
-          </span>
-        )}
+    <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-8 md:px-6 md:pt-12">
+      <h1 className="mb-6 text-heading-md text-gr-100 md:mb-8 md:text-heading-lg">
+        <span className="text-primary">“{q}”</span> 검색 결과
+        {items && <span className="ml-2 text-body-400 text-gr-300">{items.length}개</span>}
       </h1>
-
-      {loading && (
-        <div className="py-20 text-center text-gr-300">불러오는 중...</div>
-      )}
-
-      {!loading && data && data.content?.length === 0 && (
-        <div className="py-20 text-center">
-          <p className="text-heading-md text-gr-200 mb-2">검색 결과가 없습니다</p>
-          <p className="text-body-400 text-gr-300">다른 검색어로 시도해보세요</p>
+      {items === null ? (
+        <PromptGridSkeleton />
+      ) : items.length === 0 ? (
+        <EmptyState title={`“${q}”에 대한 결과가 없어요`} description="다른 단어로 찾아보세요." />
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          {items.map((p) => (
+            <PromptCard key={p.id} prompt={p} />
+          ))}
         </div>
-      )}
-
-      {!loading && data && data.content?.length > 0 && (
-        <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-            {data.content.map((prompt) => (
-              <PromptCard key={prompt.id} prompt={prompt} />
-            ))}
-          </div>
-          
-          <div className="mt-8">
-            <Pagination 
-              currentPage={page} 
-              totalPages={data.totalPages} 
-              onPageChange={setPage} 
-            />
-          </div>
-        </>
       )}
     </div>
   );
@@ -91,11 +61,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={
-      <div className="mx-auto max-w-[1280px] px-4 py-20 text-center text-gr-300">
-        불러오는 중...
-      </div>
-    }>
+    <Suspense fallback={null}>
       <SearchContent />
     </Suspense>
   );

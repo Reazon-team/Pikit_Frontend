@@ -4,6 +4,7 @@
   /* Primary */
   --color-primary: #ff6B03;
   --color-primary-light: #ffc89a;
+  --color-primary-soft: #fff5ec;
 
   /* Gray Scale */
   --color-gr-100: #111111;
@@ -30,10 +31,72 @@
   --radius-4: 12px;
   --radius-xl: 16px;
 
+  /* 글자 스타일 (크기·줄 높이·굵기·자간). text-heading-md, md:text-heading-lg 처럼 쓴다 */
+  --text-heading-xl: 28px;
+  --text-heading-xl--line-height: 150%;
+  --text-heading-xl--font-weight: 600;
+  --text-heading-xl--letter-spacing: -0.011em;
+  --text-heading-lg: 24px;
+  --text-heading-lg--line-height: 150%;
+  --text-heading-lg--font-weight: 600;
+  --text-heading-lg--letter-spacing: -0.011em;
+  --text-heading-md: 20px;
+  --text-heading-md--line-height: 150%;
+  --text-heading-md--font-weight: 600;
+  --text-heading-md--letter-spacing: -0.011em;
+  --text-heading-s: 18px;
+  --text-heading-s--line-height: 150%;
+  --text-heading-s--font-weight: 600;
+  --text-heading-s--letter-spacing: -0.011em;
+  --text-body-600: 16px;
+  --text-body-600--line-height: 150%;
+  --text-body-600--font-weight: 600;
+  --text-body-600--letter-spacing: -0.011em;
+  --text-body-500: 16px;
+  --text-body-500--line-height: 150%;
+  --text-body-500--font-weight: 500;
+  --text-body-500--letter-spacing: -0.011em;
+  --text-body-400: 16px;
+  --text-body-400--line-height: 150%;
+  --text-body-400--font-weight: 400;
+  --text-body-400--letter-spacing: -0.011em;
+  --text-caption-lg-500: 14px;
+  --text-caption-lg-500--line-height: 150%;
+  --text-caption-lg-500--font-weight: 500;
+  --text-caption-lg-500--letter-spacing: -0.011em;
+  --text-caption-lg-400: 14px;
+  --text-caption-lg-400--line-height: 150%;
+  --text-caption-lg-400--font-weight: 400;
+  --text-caption-lg-400--letter-spacing: -0.011em;
+  --text-caption: 12px;
+  --text-caption--line-height: 150%;
+  --text-caption--font-weight: 400;
+  --text-caption--letter-spacing: -0.011em;
+
   /* Font */
   --font-sans: 'Pretendard Variable', Pretendard, -apple-system,
     BlinkMacSystemFont, system-ui, Roboto, sans-serif;
 }
+
+/* 움직임 */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+.skeleton {
+  background: linear-gradient(90deg, var(--color-bg-300) 25%, var(--color-bg-200) 37%, var(--color-bg-300) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* 검색창의 브라우저 기본 ✕ 숨김 (직접 만든 ✕ 사용) */
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }
 
 /* 기본 body 스타일 */
 body {
@@ -43,65 +106,4 @@ body {
   letter-spacing: -0.011em;
 }
 
-@layer utilities {
-  .text-heading-xl {
-    font-size: 28px;
-    line-height: 150%;
-    font-weight: 600;
-    letter-spacing: -0.011em;
-  }
-  .text-heading-lg {
-    font-size: 24px;
-    line-height: 150%;
-    font-weight: 600;
-    letter-spacing: -0.011em;
-  }
-  .text-heading-md {
-    font-size: 20px;
-    line-height: 150%;
-    font-weight: 600;
-    letter-spacing: -0.011em;
-  }
-  .text-heading-s {
-    font-size: 18px;
-    line-height: 150%;
-    font-weight: 600;
-    letter-spacing: -0.011em;
-  }
-  .text-body-600 {
-    font-size: 16px;
-    line-height: 150%;
-    font-weight: 600;
-    letter-spacing: -0.011em;
-  }
-  .text-body-500 {
-    font-size: 16px;
-    line-height: 150%;
-    font-weight: 500;
-    letter-spacing: -0.011em;
-  }
-  .text-body-400 {
-    font-size: 16px;
-    line-height: 150%;
-    font-weight: 400;
-    letter-spacing: -0.011em;
-  }
-  .text-caption-lg-500 {
-    font-size: 14px;
-    line-height: 150%;
-    font-weight: 500;
-    letter-spacing: -0.011em;
-  }
-  .text-caption-lg-400 {
-    font-size: 14px;
-    line-height: 150%;
-    font-weight: 400;
-    letter-spacing: -0.011em;
-  }
-  .text-caption {
-    font-size: 12px;
-    line-height: 150%;
-    font-weight: 400;
-    letter-spacing: -0.011em;
-  }
-}
+html { scroll-behavior: smooth; }

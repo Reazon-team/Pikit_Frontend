@@ -1,10 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { X, Upload } from 'lucide-react';
+import { ImagePlus, X } from 'lucide-react';
+import Modal from '@/components/common/Modal';
+import TextField from '@/components/ui/TextField';
+import Switch from '@/components/ui/Switch';
 import { adminApi } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { useToastStore } from '@/stores/toastStore';
-import { PromptAdminItem } from '@/types';
+import type { PromptAdminItem } from '@/types';
+import { ALL_CATEGORY, CATEGORIES } from '@/lib/categories';
 
 interface PromptFormModalProps {
   mode: 'create' | 'edit';
@@ -13,271 +18,252 @@ interface PromptFormModalProps {
   onSuccess: () => void;
 }
 
-const MAX_SIZE = 2.5 * 1024 * 1024; // 2.5MB
+const MAX_SIZE = 2.5 * 1024 * 1024; // 서버 업로드 한도 2.5MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
 
+type Errors = Partial<Record<'title' | 'category' | 'images' | 'promptText', string>>;
+
+// 프롬프트 등록·수정 (기획서 13.2)
 export default function PromptFormModal({ mode, initialData, onClose, onSuccess }: PromptFormModalProps) {
   const [title, setTitle] = useState(initialData?.title ?? '');
-  const [beforeImageUrl, setBeforeImageUrl] = useState(initialData?.beforeImageUrl ?? '');
-  const [afterImageUrl, setAfterImageUrl] = useState(initialData?.afterImageUrl ?? '');
+  const [beforeImageUrl, setBefore] = useState(initialData?.beforeImageUrl ?? '');
+  const [afterImageUrl, setAfter] = useState(initialData?.afterImageUrl ?? '');
   const [promptText, setPromptText] = useState(initialData?.promptText ?? '');
   const [visible, setVisible] = useState(initialData?.visible ?? true);
-  
-  const [uploadingBefore, setUploadingBefore] = useState(false);
-  const [uploadingAfter, setUploadingAfter] = useState(false);
-  const [sizeErrorModal, setSizeErrorModal] = useState(false);
-  
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [category, setCategory] = useState(initialData?.category ?? '');
+  const [uploading, setUploading] = useState<{ before: boolean; after: boolean }>({ before: false, after: false });
+  const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useState(false);
   const showToast = useToastStore((s) => s.show);
 
-  const handleFileSelect = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-    target: 'before' | 'after'
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // 용량 검증
-    if (file.size > MAX_SIZE) {
-      setSizeErrorModal(true);
-      e.target.value = '';
-      return;
-    }
-
-    // 타입 검증
+  const upload = async (file: File, target: 'before' | 'after') => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      showToast('이미지 파일만 업로드 가능합니다. (jpg, png, webp, gif)', 'error');
-      e.target.value = '';
+      showToast('이미지 파일만 올릴 수 있어요. (jpg, png, webp, gif)', 'error');
       return;
     }
-
-    const setUploading = target === 'before' ? setUploadingBefore : setUploadingAfter;
-    const setUrl = target === 'before' ? setBeforeImageUrl : setAfterImageUrl;
-
-    setUploading(true);
+    if (file.size > MAX_SIZE) {
+      showToast('이미지 한 장은 2.5MB까지 올릴 수 있어요.', 'error');
+      return;
+    }
+    setUploading((u) => ({ ...u, [target]: true }));
     try {
       const formData = new FormData();
       formData.append('file', file);
-
-      const result = await adminApi.uploadImage(formData);
-      setUrl(result.url);
-      showToast('이미지가 업로드되었습니다.');
-    } catch (err) {
-      showToast('이미지 업로드에 실패했습니다.', 'error');
+      const { url } = await adminApi.uploadImage(formData);
+      (target === 'before' ? setBefore : setAfter)(url);
+      setErrors((e) => ({ ...e, images: undefined }));
+    } catch {
+      showToast('이미지를 올리지 못했어요.', 'error');
     } finally {
-      setUploading(false);
-      e.target.value = '';
+      setUploading((u) => ({ ...u, [target]: false }));
     }
   };
 
-  const handleSubmit = async () => {
-    if (!title.trim()) {
-      showToast('제목을 입력해주세요.', 'error');
-      return;
-    }
-    if (!beforeImageUrl || !afterImageUrl) {
-      showToast('전/후 이미지를 모두 업로드해주세요.', 'error');
-      return;
-    }
-    if (!promptText.trim()) {
-      showToast('프롬프트를 입력해주세요.', 'error');
-      return;
-    }
+  const submit = async () => {
+    const next: Errors = {};
+    if (!title.trim()) next.title = '제목을 입력해주세요.';
+    if (!category) next.category = '주제를 골라주세요.';
+    if (!beforeImageUrl || !afterImageUrl) next.images = '전 이미지와 후 이미지를 모두 올려주세요.';
+    if (!promptText.trim()) next.promptText = '프롬프트를 입력해주세요.';
+    setErrors(next);
+    if (Object.keys(next).length) return;
 
-    setIsSubmitting(true);
+    setSubmitting(true);
     try {
-      const payload = { title, beforeImageUrl, afterImageUrl, promptText, visible };
-      if (mode === 'create') {
-        await adminApi.createPrompt(payload);
-        showToast('프롬프트가 등록되었습니다.');
-      } else {
-        await adminApi.updatePrompt(initialData!.id, payload);
-        showToast('프롬프트가 수정되었습니다.');
-      }
+      const payload = { title: title.trim(), category, beforeImageUrl, afterImageUrl, promptText, visible };
+      if (mode === 'create') await adminApi.createPrompt(payload);
+      else await adminApi.updatePrompt(initialData!.id, payload);
+      showToast(mode === 'create' ? '프롬프트를 등록했어요' : '프롬프트를 수정했어요');
       onSuccess();
       onClose();
-    } catch (err) {
-      showToast('처리에 실패했습니다.', 'error');
+    } catch {
+      showToast('저장하지 못했어요.', 'error');
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-        <div className="bg-bg-100 rounded-2xl w-[480px] max-w-[90vw] p-8 shadow-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-          {/* 헤더 */}
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-heading-md text-gr-100">
-              {mode === 'create' ? '프롬프트 등록' : '프롬프트 수정'}
-            </h2>
-            <button onClick={onClose} aria-label="닫기">
-              <X size={20} className="text-gr-300 hover:text-gr-100" />
-            </button>
-          </div>
+    <Modal open onClose={onClose} className="flex max-w-[560px] flex-col" labelledBy="prompt-form-title">
+      <div className="px-6 pb-2 pt-6">
+        <h2 id="prompt-form-title" className="text-heading-md text-gr-100">
+          {mode === 'create' ? '프롬프트 등록' : '프롬프트 수정'}
+        </h2>
+      </div>
 
-          {/* 제목 */}
-          <div className="mb-4">
-            <label className="text-caption-lg-500 text-gr-100 block mb-2">프롬프트 제목</label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="제목을 입력해주세요."
-              className="w-full border border-line-100 rounded-lg px-4 py-3 text-body-400 outline-none focus:border-primary bg-bg-100"
-            />
-          </div>
+      <div className="flex-1 overflow-y-auto px-6 pb-4 pt-3">
+        <div className="flex flex-col gap-5">
+          <TextField
+            label="프롬프트 제목"
+            placeholder="예: 지브리풍 가족사진"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setErrors((x) => ({ ...x, title: undefined }));
+            }}
+            error={errors.title}
+          />
 
-          {/* 이미지 업로드 (전/후) */}
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            {/* 전 이미지 */}
-            <div>
-              <label className="text-caption-lg-500 text-gr-100 block mb-2">전 이미지</label>
-              <div className="border border-line-100 rounded-lg p-3">
-                {beforeImageUrl ? (
-                  <div className="relative">
-                    <img
-                      src={beforeImageUrl}
-                      alt="전 이미지 미리보기"
-                      className="w-full h-32 object-cover rounded-md"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setBeforeImageUrl('')}
-                      className="absolute top-1 right-1 bg-black/50 text-white rounded-full p-1 hover:bg-black/70 transition"
-                      aria-label="이미지 제거"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <label className={`flex flex-col items-center justify-center h-32 cursor-pointer text-gr-300 hover:text-primary transition ${uploadingBefore ? 'pointer-events-none' : ''}`}>
-                    {uploadingBefore ? (
-                      <span className="text-caption-lg-400">업로드 중...</span>
-                    ) : (
-                      <>
-                        <Upload size={24} />
-                        <span className="text-caption-lg-400 mt-2">파일 선택</span>
-                      </>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      onChange={(e) => handleFileSelect(e, 'before')}
-                      disabled={uploadingBefore}
-                    />
-                  </label>
-                )}
-              </div>
+          <div>
+            <p className="mb-1.5 text-caption-lg-500 text-gr-100">주제</p>
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORIES.filter((c) => c.key !== ALL_CATEGORY).map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={category === key}
+                  onClick={() => {
+                    setCategory(key);
+                    setErrors((x) => ({ ...x, category: undefined }));
+                  }}
+                  className={cn(
+                    'flex h-9 items-center gap-1.5 rounded-full border px-3 text-caption-lg-500 transition-colors',
+                    category === key
+                      ? 'border-primary bg-primary-soft text-primary'
+                      : 'border-line-100 text-gr-200 hover:bg-bg-200 hover:text-gr-100',
+                  )}
+                >
+                  <Icon size={16} />
+                  {label}
+                </button>
+              ))}
             </div>
-
-            {/* 후 이미지 */}
-            <div>
-              <label className="text-caption-lg-500 text-gr-100 block mb-2">후 이미지</label>
-              <div className="border border-line-100 rounded-lg p-3">
-                {afterImageUrl ? (
-                  <div className="relative">
-                    <img
-                      src={afterImageUrl}
-                      alt="후 이미지 미리보기"
-                      className="w-full h-32 object-cover rounded-md"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setAfterImageUrl('')}
-                      className="absolute top-1 right-1 bg-black/50 text-white rounded-full p-1 hover:bg-black/70 transition"
-                      aria-label="이미지 제거"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <label className={`flex flex-col items-center justify-center h-32 cursor-pointer text-gr-300 hover:text-primary transition ${uploadingAfter ? 'pointer-events-none' : ''}`}>
-                    {uploadingAfter ? (
-                      <span className="text-caption-lg-400">업로드 중...</span>
-                    ) : (
-                      <>
-                        <Upload size={24} />
-                        <span className="text-caption-lg-400 mt-2">파일 선택</span>
-                      </>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      onChange={(e) => handleFileSelect(e, 'after')}
-                      disabled={uploadingAfter}
-                    />
-                  </label>
-                )}
-              </div>
-            </div>
+            {errors.category && <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.category}</p>}
           </div>
 
-          {/* 프롬프트 텍스트 */}
-          <div className="mb-4">
-            <label className="text-caption-lg-500 text-gr-100 block mb-2">프롬프트</label>
+          <div>
+            <p className="mb-1.5 text-caption-lg-500 text-gr-100">이미지</p>
+            <div className="grid grid-cols-2 gap-3">
+              <ImageDrop label="전 이미지" url={beforeImageUrl} uploading={uploading.before} invalid={!!errors.images && !beforeImageUrl}
+                onFile={(f) => upload(f, 'before')} onClear={() => setBefore('')} />
+              <ImageDrop label="후 이미지" url={afterImageUrl} uploading={uploading.after} invalid={!!errors.images && !afterImageUrl}
+                onFile={(f) => upload(f, 'after')} onClear={() => setAfter('')} />
+            </div>
+            {errors.images ? (
+              <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.images}</p>
+            ) : (
+              <p className="mt-1.5 text-caption-lg-400 text-gr-300">끌어 놓거나 눌러서 올리세요. 한 장 2.5MB까지, 세로 3:4 권장</p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="prompt-text" className="text-caption-lg-500 text-gr-100">프롬프트</label>
             <textarea
+              id="prompt-text"
               value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
-              placeholder="프롬프트를 입력해주세요."
-              rows={4}
-              className="w-full border border-line-100 rounded-lg px-4 py-3 text-body-400 outline-none focus:border-primary resize-none bg-bg-100"
+              onChange={(e) => {
+                setPromptText(e.target.value);
+                setErrors((x) => ({ ...x, promptText: undefined }));
+              }}
+              placeholder="복사될 프롬프트 본문을 입력하세요."
+              rows={7}
+              aria-invalid={!!errors.promptText}
+              className={cn(
+                'w-full resize-y rounded-md border bg-bg-100 px-4 py-3 text-caption-lg-400 leading-[1.7] text-gr-100 outline-none placeholder:text-gr-300',
+                errors.promptText ? 'border-danger' : 'border-line-100 hover:border-gr-400 focus:border-primary',
+              )}
             />
+            {errors.promptText && <p className="text-caption-lg-400 text-danger">{errors.promptText}</p>}
           </div>
 
-          {/* 노출 여부 토글 */}
-          <div className="mb-6">
-            <label className="text-caption-lg-500 text-gr-100 block mb-2">노출 여부</label>
-            <button
-              onClick={() => setVisible(!visible)}
-              className={`relative w-11 h-6 rounded-full transition-colors ${visible ? 'bg-primary' : 'bg-gr-400'}`}
-              aria-label="노출 여부 토글"
-            >
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${visible ? 'translate-x-5' : ''}`} />
-            </button>
-          </div>
-
-          {/* 하단 버튼 */}
-          <div className="flex items-center justify-end gap-3">
-            <button onClick={onClose} className="text-body-500 text-gr-200 px-4 py-2 hover:text-gr-100">
-              취소
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={isSubmitting || uploadingBefore || uploadingAfter}
-              className="bg-primary text-white px-5 py-2 rounded-lg text-body-500 hover:opacity-90 disabled:opacity-50"
-            >
-              {mode === 'create' ? '등록' : '수정'}
-            </button>
+          <div className="flex items-center justify-between rounded-xl bg-bg-200 px-4 py-3">
+            <div>
+              <p className="text-caption-lg-500 text-gr-100">노출</p>
+              <p className="text-caption text-gr-300">끄면 메인·검색·북마크에서 보이지 않아요.</p>
+            </div>
+            <Switch checked={visible} onChange={setVisible} label="노출" />
           </div>
         </div>
       </div>
 
-      {/* 용량 초과 모달 */}
-      {sizeErrorModal && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 backdrop-blur-sm"
-          onClick={() => setSizeErrorModal(false)}
+      <div className="flex justify-end gap-2 border-t border-line-100 px-6 py-4">
+        <button type="button" onClick={onClose} className="h-11 rounded-md px-4 text-caption-lg-500 text-gr-200 hover:bg-bg-300 hover:text-gr-100">
+          취소
+        </button>
+        <button
+          type="button"
+          onClick={submit}
+          disabled={submitting || uploading.before || uploading.after}
+          className="h-11 rounded-md bg-primary px-6 text-caption-lg-500 text-white hover:opacity-90 disabled:opacity-50"
         >
-          <div
-            className="bg-bg-100 rounded-2xl w-[360px] max-w-[90vw] p-6 text-center shadow-xl"
-            onClick={(e) => e.stopPropagation()}
+          {mode === 'create' ? '등록' : '저장'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function ImageDrop({
+  label,
+  url,
+  uploading,
+  invalid,
+  onFile,
+  onClear,
+}: {
+  label: string;
+  url: string;
+  uploading: boolean;
+  invalid: boolean;
+  onFile: (f: File) => void;
+  onClear: () => void;
+}) {
+  const [over, setOver] = useState(false);
+
+  return (
+    <div>
+      <p className="mb-1 text-caption text-gr-200">{label}</p>
+      {url ? (
+        <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-bg-300">
+          <img src={url} alt={`${label} 미리보기`} className="h-full w-full object-cover" />
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={`${label} 지우기`}
+            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/70"
           >
-            <p className="text-heading-md text-gr-100 mb-2">파일이 너무 큽니다</p>
-            <p className="text-body-400 text-gr-200 mb-6">
-              이미지 한 장당 최대 2.5MB까지<br />업로드할 수 있습니다.
-            </p>
-            <button
-              onClick={() => setSizeErrorModal(false)}
-              className="bg-primary text-white px-6 py-2 rounded-lg text-body-500 hover:opacity-90 w-full"
-            >
-              확인
-            </button>
-          </div>
+            <X size={16} />
+          </button>
         </div>
+      ) : (
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            const f = e.dataTransfer.files?.[0];
+            if (f) onFile(f);
+          }}
+          className={cn(
+            'flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-gr-300 transition-colors',
+            over ? 'border-primary bg-primary-soft text-primary' : invalid ? 'border-danger' : 'border-line-100 hover:border-gr-400 hover:text-gr-200',
+            uploading && 'pointer-events-none',
+          )}
+        >
+          {uploading ? (
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          ) : (
+            <>
+              <ImagePlus size={26} />
+              <span className="text-caption-lg-500">{over ? '여기에 놓기' : '이미지 올리기'}</span>
+            </>
+          )}
+          <input
+            type="file"
+            accept={ALLOWED_TYPES.join(',')}
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onFile(f);
+              e.target.value = '';
+            }}
+          />
+        </label>
       )}
-    </>
+    </div>
   );
 }

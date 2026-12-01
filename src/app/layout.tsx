@@ -3,6 +3,9 @@ import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import Toast from '@/components/common/Toast';
+import LoginModal from '@/components/auth/LoginModal';
+import SearchOverlay from '@/components/search/SearchOverlay';
+import PromptDetailModal from '@/components/prompt/PromptDetailModal';
 
 export const metadata: Metadata = {
   title: 'Pikit - AI Prompt Archive',
@@ -65,6 +68,9 @@ export default function RootLayout({
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
+        <SearchOverlay />
+        <PromptDetailModal />
+        <LoginModal />
         <Toast />
       </body>
     </html>

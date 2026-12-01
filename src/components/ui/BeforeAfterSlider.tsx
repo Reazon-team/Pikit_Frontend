@@ -74,15 +74,15 @@ export const BeforeAfterSlider: React.FC<Props> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-hidden select-none touch-none bg-bg-100 ${className}`}
+      className={`relative h-full w-full overflow-hidden select-none touch-pan-y bg-bg-300 ${className}`}
       onPointerDown={handlePointerDown}
       style={{ cursor: isDragging ? 'ew-resize' : 'default' }}
     >
       {/* After Image (Background) */}
       <img
         src={afterImageUrl}
-        alt="After"
-        className="block w-full h-auto"
+        alt="변환 후"
+        className="absolute inset-0 h-full w-full object-cover"
         draggable={false}
       />
 
@@ -93,28 +93,28 @@ export const BeforeAfterSlider: React.FC<Props> = ({
       >
         <img
           src={beforeImageUrl}
-          alt="Before"
+          alt="변환 전"
           className="w-full h-full object-cover"
           draggable={false}
         />
       </div>
 
       {/* Labels */}
-      <div className="absolute left-4 top-4 z-20 rounded bg-white px-2 py-1 text-[10px] font-bold text-black shadow-sm pointer-events-none">
-        BEFORE
+      <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-full bg-black/55 px-2.5 py-1 text-caption font-medium text-white backdrop-blur">
+        변환 전
       </div>
-      <div className="absolute right-4 top-4 z-20 rounded bg-white px-2 py-1 text-[10px] font-bold text-black shadow-sm pointer-events-none">
-        AFTER
+      <div className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-full bg-black/55 px-2.5 py-1 text-caption font-medium text-white backdrop-blur">
+        변환 후
       </div>
 
       {/* Handle Line */}
       <div
-        className="absolute bottom-0 top-0 z-30 w-[1px] bg-white/50 pointer-events-none"
+        className="absolute bottom-0 top-0 z-30 w-[2px] bg-white/80 pointer-events-none"
         style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
       >
         {/* Handle Circle */}
-        <div className="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-lg active:scale-110 transition-transform pointer-events-auto cursor-ew-resize">
-          <MoveHorizontal size={16} />
+        <div className="absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-lg active:scale-110 transition-transform pointer-events-auto cursor-ew-resize">
+          <MoveHorizontal size={18} />
         </div>
       </div>
 

@@ -1,157 +1,175 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { X, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import Modal from '@/components/common/Modal';
+import TextField from '@/components/ui/TextField';
+import { authApi } from '@/lib/api';
+import { EMAIL_RE, MSG, NICKNAME_MAX, PASSWORD_RE } from '@/lib/validation';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
-import { authApi } from '@/lib/api';
 
-const LoginModal = () => {
+type Errors = Partial<Record<'nickname' | 'email' | 'password' | 'passwordConfirm' | 'form', string | true>>;
+
+// 로그인과 회원가입을 한 모달에서. 하단 링크로 화면만 바뀐다. (기획서 9장)
+export default function LoginModal() {
+  const { isLoginModalOpen, authView, setAuthView, closeLoginModal } = useUIStore();
+  const setAuth = useAuthStore((s) => s.setAuth);
+
+  const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const [loading, setLoading] = useState(false);
 
-  const { setAuth } = useAuthStore();
-  const { isLoginModalOpen, closeLoginModal } = useUIStore();
+  const isSignup = authView === 'signup';
 
+  // 열 때마다, 화면을 바꿀 때마다 오류를 지운다.
   useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeLoginModal();
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [closeLoginModal]);
+    setErrors({});
+    setPassword('');
+    setPasswordConfirm('');
+  }, [authView, isLoginModalOpen]);
 
-  if (!isLoginModalOpen) return null;
+  const clear = (key: keyof Errors) => setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
 
-  const handleLogin = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const finish = (res: Awaited<ReturnType<typeof authApi.login>>) => {
+    setAuth(res);
+    closeLoginModal();
+    // 북마크 여부 등 로그인 상태에 따라 달라지는 내용을 다시 받는다.
+    window.location.reload();
+  };
+
+  const submitLogin = async () => {
     if (!email || !password) {
-      setErrorMessage('이메일과 비밀번호를 입력해주세요.');
+      setErrors({ email: true, password: true, form: MSG.emailPassword });
       return;
     }
-
-    setIsLoading(true);
-    setErrorMessage(null);
-
+    setLoading(true);
     try {
-      const response = await authApi.login({ username: email, password });
-      setAuth(response);
-      closeLoginModal();
-      window.location.reload();
-    } catch (err) {
-      setErrorMessage('이메일 또는 비밀번호가 일치하지 않습니다.');
+      finish(await authApi.login({ username: email, password }));
+    } catch {
+      setErrors({ email: true, password: true, form: MSG.loginFailed });
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
+  const submitSignup = async () => {
+    const next: Errors = {};
+    if (!nickname.trim()) next.nickname = MSG.nickname;
+    if (!EMAIL_RE.test(email)) next.email = MSG.email;
+    if (!PASSWORD_RE.test(password)) next.password = MSG.password;
+    if (password !== passwordConfirm) next.passwordConfirm = MSG.passwordMismatch;
+    setErrors(next);
+    if (Object.keys(next).length) return;
+
+    setLoading(true);
+    try {
+      finish(await authApi.signup({ username: email, password, nickname: nickname.trim() }));
+    } catch (err) {
+      setErrors({ form: err instanceof Error ? err.message : '회원가입에 실패했습니다.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (isSignup) submitSignup();
+    else submitLogin();
+  };
+
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      {/* Backdrop click to close */}
-      <div className="absolute inset-0" onClick={closeLoginModal} />
-
-      <div className="relative w-[480px] rounded-2xl bg-bg-100 p-6 shadow-xl">
-        {/* Close Button */}
-        <div className="flex justify-end">
-          <button
-            onClick={closeLoginModal}
-            className="text-gr-300 transition-colors hover:text-gr-100"
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        <h2 className="mb-5 mt-4 text-center text-heading-lg text-gr-100">
-          로그인
+    <Modal open={isLoginModalOpen} onClose={closeLoginModal} className="max-w-[420px] overflow-y-auto" labelledBy="auth-title">
+      <div className="px-6 pb-6 pt-10 md:px-8 md:pb-8">
+        <h2 id="auth-title" className="text-center text-heading-lg text-gr-100">
+          {isSignup ? '회원가입' : '로그인'}
         </h2>
 
-        <form onSubmit={handleLogin}>
-          <div className="flex flex-col" style={{ gap: '12px' }}>
-            {/* Email Input */}
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="이메일을 입력해주세요."
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={`w-full rounded-md border px-4 py-3 text-body-400 placeholder:text-body-500 placeholder:text-gr-300 focus:outline-none ${
-                  errorMessage
-                    ? 'border-danger'
-                    : 'border-line-100 focus:border-primary'
-                }`}
-              />
-            </div>
+        <form onSubmit={onSubmit} noValidate className="mt-7 flex flex-col gap-3">
+          {isSignup && (
+            <TextField
+              placeholder="닉네임"
+              autoComplete="nickname"
+              maxLength={NICKNAME_MAX}
+              value={nickname}
+              onChange={(e) => {
+                setNickname(e.target.value);
+                clear('nickname');
+              }}
+              error={errors.nickname}
+            />
+          )}
+          <TextField
+            type="email"
+            placeholder="이메일"
+            autoComplete={isSignup ? 'email' : 'username'}
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clear('email');
+              clear('password');
+            }}
+            error={errors.email}
+          />
+          <TextField
+            type="password"
+            placeholder="비밀번호"
+            autoComplete={isSignup ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              clear('password');
+              clear('email');
+            }}
+            error={errors.password}
+            hint={isSignup ? '영문, 숫자, 특수문자 포함 8자 이상' : undefined}
+          />
+          {isSignup && (
+            <TextField
+              type="password"
+              placeholder="비밀번호 확인"
+              autoComplete="new-password"
+              value={passwordConfirm}
+              onChange={(e) => {
+                setPasswordConfirm(e.target.value);
+                clear('passwordConfirm');
+              }}
+              error={errors.passwordConfirm}
+            />
+          )}
 
-            {/* Password Input + Error */}
-            <div className="flex flex-col" style={{ gap: '6px' }}>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="비밀번호를 입력해주세요."
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`w-full rounded-md border px-4 py-3 pr-10 text-body-400 placeholder:text-body-500 placeholder:text-gr-300 focus:outline-none ${
-                    errorMessage
-                      ? 'border-danger'
-                      : 'border-line-100 focus:border-primary'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gr-300 hover:text-gr-100"
-                >
-                  {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
-                </button>
-              </div>
+          {errors.form && <p className="text-caption-lg-400 text-danger">{errors.form}</p>}
 
-              {/* Error Message */}
-              {errorMessage && (
-                <p className="text-caption-lg-400 text-danger">
-                  {errorMessage}
-                </p>
-              )}
-            </div>
-
-            {/* Forgot Password */}
-            <div className="flex items-center justify-end">
-              <Link
-                href="#"
-                className="text-caption-lg-400 text-gr-100 hover:text-gr-100"
-              >
+          {!isSignup && (
+            <div className="-mt-1 flex justify-end">
+              <button type="button" className="text-caption-lg-400 text-gr-200 hover:text-gr-100">
                 비밀번호 찾기
-              </Link>
+              </button>
             </div>
+          )}
 
-            {/* Login Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full rounded-md bg-primary py-3 text-body-500 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {isLoading ? '로그인 중...' : '로그인'}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-2 h-12 w-full rounded-md bg-primary text-body-600 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {loading ? '잠시만요…' : isSignup ? '가입하기' : '로그인'}
+          </button>
         </form>
 
-        {/* Signup Link */}
-        <div className="mt-6 text-center text-caption-lg-400 text-gr-200">
-          아직도 피킷 회원이 아니신가요?{' '}
-          <Link
-            href="/signup"
-            onClick={closeLoginModal}
-            className="text-caption-lg-500 font-bold text-gr-100 hover:underline"
+        <p className="mt-6 text-center text-caption-lg-400 text-gr-200">
+          {isSignup ? '이미 회원이신가요?' : '아직 피킷 회원이 아니신가요?'}{' '}
+          <button
+            type="button"
+            onClick={() => setAuthView(isSignup ? 'login' : 'signup')}
+            className="text-caption-lg-500 font-semibold text-gr-100 underline-offset-2 hover:underline"
           >
-            회원가입
-          </Link>
-        </div>
+            {isSignup ? '로그인' : '회원가입'}
+          </button>
+        </p>
       </div>
-    </div>
+    </Modal>
   );
-};
-
-export default LoginModal;
+}

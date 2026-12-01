@@ -17,6 +17,8 @@ import {
   QuestionUpdateRequest,
   CommentResponse,
 } from '@/types';
+import { USE_MOCK } from '@/lib/config';
+import { mockRequest } from '@/lib/mock-data';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
@@ -58,6 +60,9 @@ export async function apiClient<T>(endpoint: string, options: ApiOptions = {}): 
     ...fetchOptions,
     headers,
   };
+
+  // 가짜 데이터 모드: 서버 대신 mock-data.ts 가 응답한다.
+  if (USE_MOCK) return mockRequest<T>(endpoint, config);
 
   let response = await fetch(`${API_BASE_URL}${endpoint}`, config);
 
@@ -158,9 +163,26 @@ export const authApi = {
   getMe: () => apiClient<User>('/api/auth/me'),
 };
 
+// 계정 설정 (기획서 12장). 백엔드에 아직 없는 API — 백엔드에 같은 주소로 추가가 필요하다.
+export const accountApi = {
+  updateNickname: (nickname: string) =>
+    apiClient<{ nickname: string }>('/api/users/me/nickname', {
+      method: 'PATCH',
+      body: JSON.stringify({ nickname }),
+    }),
+  updatePassword: (currentPassword: string, newPassword: string) =>
+    apiClient<null>('/api/users/me/password', {
+      method: 'PATCH',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+  withdraw: () => apiClient<null>('/api/users/me', { method: 'DELETE' }),
+};
+
 export const promptApi = {
-  list: (params?: { page?: number; size?: number; sort?: PromptSort }) => {
+  list: (params?: { page?: number; size?: number; sort?: PromptSort; category?: string }) => {
     const query = new URLSearchParams();
+    // 주제 거르기. 'all' 이면 보내지 않는다. (백엔드에 category 파라미터 추가 필요)
+    if (params?.category && params.category !== 'all') query.append('category', params.category);
     if (params?.page !== undefined) query.append('page', String(params.page));
     if (params?.size !== undefined) query.append('size', String(params.size));
     if (params?.sort) query.append('sort', params.sort);

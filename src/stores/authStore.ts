@@ -31,6 +31,7 @@ interface AuthState {
   clearAuth: () => void;
   updateTokens: (accessToken: string, refreshToken: string) => void;
   setAccessToken: (accessToken: string) => void;
+  setNickname: (nickname: string) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -72,6 +73,9 @@ export const useAuthStore = create<AuthState>()(
       }),
 
       setAccessToken: (accessToken: string) => set({ accessToken }),
+
+      setNickname: (nickname: string) =>
+        set((s) => ({ user: s.user ? { ...s.user, nickname } : s.user })),
     }),
     {
       name: 'pickit-auth',

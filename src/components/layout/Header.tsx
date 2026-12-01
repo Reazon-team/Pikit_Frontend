@@ -1,401 +1,214 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { ChevronDown, Search } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { authApi } from '@/lib/api';
-import LoginModal from '@/components/auth/LoginModal';
-import HeaderSearchBar from './HeaderSearchBar';
+import { FEATURE_QA } from '@/lib/config';
+import { cn } from '@/lib/utils';
 
-const MenuIcon = () => (
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 22 22"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <path
-      d="M3 6h16M3 11h16M3 16h16"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 22 22"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <path
-      d="M5 5l12 12M17 5L5 17"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
-const SearchIcon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 20 20"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="1.8" />
-    <path
-      d="M13.5 13.5L17 17"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
+// 헤더 (기획서 6.1·6.2)
+// 왼쪽: 로고 + (관리자) 프롬프트 관리 / 가운데(PC): 넓은 검색 / 오른쪽: 🔍(휴대폰) + [로그인] 또는 [닉네임 님 ⌄]
+// "프롬프트" 메뉴는 로고와 겹쳐서 뺐다. 질문해요는 FEATURE_QA 가 켜질 때만 보인다.
 const Header = () => {
-  const { isAuthenticated, isAdmin, user, clearAuth } = useAuthStore();
-  const { openLoginModal } = useUIStore();
+  const { isAuthenticated, isAdmin, user } = useAuthStore();
+  const openLoginModal = useUIStore((s) => s.openLoginModal);
+  const openSearch = useUIStore((s) => s.openSearch);
   const [mounted, setMounted] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
+
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    setMounted(true);
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // body scroll lock when mobile menu is open
+  // 단축키: "/" 또는 ⌘K(Ctrl+K) 로 검색 열기
   useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isMobileMenuOpen]);
-
-  // close mobile menu on route change
-  useEffect(() => {
-    setIsMobileMenuOpen(false);
-    setIsMobileSearchOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setIsDropdownOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      const typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable;
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        openSearch();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openSearch]);
 
-  const handleLogout = async () => {
-    try {
-      await authApi.logout();
-    } catch (error) {
-      // Ignore errors during logout
-    }
-    clearAuth();
-    setIsDropdownOpen(false);
-    setIsMobileMenuOpen(false);
-     if (pathname === '/') {
-      window.location.reload(); // 홈화면이면 강제 새로고침
-    } else {
-      router.push('/'); // 다른 화면이면 홈으로 이동
-    }
-  };
-
-  const handleLogoClick = (e: React.MouseEvent) => {
-    if (pathname === '/') {
-      e.preventDefault();
-      window.location.reload();
-    }
-  };
-
-  const menuItems = [
-    { label: '프롬프트', href: '/' },
-    { label: '질문해요', href: '/qa' },
+  const navItems = [
+    ...(FEATURE_QA ? [{ label: '질문해요', href: '/qa' }] : []),
+    ...(mounted && isAuthenticated && isAdmin ? [{ label: '프롬프트 관리', href: '/admin/prompts' }] : []),
   ];
 
   return (
-    <>
-      <header className="sticky top-0 z-50 w-full border-b border-line-100 bg-bg-100">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 md:px-6">
-          {/* Left Area: Logo & Desktop Menu */}
-          <div className="flex items-center gap-8">
-            <Link
-              href="/"
-              onClick={handleLogoClick}
-              className="flex items-center"
-            >
-              <img src="/logo.png" alt="Pickit" className="h-5 w-auto" />
-            </Link>
-
-            {/* Desktop Nav */}
-            <nav className="hidden md:flex items-center gap-5">
-              {menuItems.map((item) => {
-                const isActive =
-                  item.href === '/'
-                    ? pathname === '/' || pathname.startsWith('/prompts')
-                    : pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`text-body-500 transition-colors hover:text-gr-100 ${
-                      isActive ? 'font-medium text-gr-100' : 'text-gr-200'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-              {mounted && isAuthenticated && isAdmin && (
-                <Link
-                  href="/admin/prompts"
-                  className={`text-body-500 transition-colors hover:text-gr-100 ${
-                    pathname.startsWith('/admin')
-                      ? 'font-medium text-gr-100'
-                      : 'text-gr-200'
-                  }`}
-                >
-                  프롬프트 관리
-                </Link>
-              )}
-            </nav>
-          </div>
-
-          {/* Center: Desktop Search */}
-          <HeaderSearchBar className="mx-4 hidden max-w-[380px] flex-1 md:flex" />
-
-          {/* Right Area */}
-          <div className="flex items-center gap-2">
-            {/* Mobile: search icon + hamburger */}
-            <div className="flex items-center gap-1 md:hidden">
-              <button
-                onClick={() => {
-                  setIsMobileSearchOpen((v) => !v);
-                  setIsMobileMenuOpen(false);
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-md text-gr-200 hover:text-gr-100 transition-colors"
-                aria-label="검색"
-              >
-                <SearchIcon />
-              </button>
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen((v) => !v);
-                  setIsMobileSearchOpen(false);
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-md text-gr-200 hover:text-gr-100 transition-colors"
-                aria-label={isMobileMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
-              >
-                {isMobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
-              </button>
-            </div>
-
-            {/* Desktop: Auth */}
-            <div className="hidden md:flex items-center gap-2">
-              {!mounted ? (
-                <div className="h-9 w-20" />
-              ) : isAuthenticated && user ? (
-                <div
-                  ref={dropdownRef}
-                  className="relative flex items-center gap-2"
-                >
-                  <div className="flex items-center" style={{ gap: '4px' }}>
-                    <span className="text-body-500 text-gr-100">
-                      {user.nickname}
-                    </span>
-                    <span className="text-body-400 text-gr-100">님</span>
-                  </div>
-                  <button
-                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-caption-lg-500 text-primary"
-                    style={{ backgroundColor: '#FFF5EC' }}
-                  >
-                    {user.nickname?.charAt(0).toUpperCase()}
-                  </button>
-                  {isDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-32 overflow-hidden rounded-md border border-line-100 bg-bg-100 shadow-lg">
-                      <Link
-                        href="/my"
-                        onClick={() => setIsDropdownOpen(false)}
-                        className="block w-full px-4 py-2 text-left text-caption-lg-500 text-gr-200 hover:bg-bg-200 hover:text-gr-100"
-                      >
-                        마이페이지
-                      </Link>
-                      <button
-                        onClick={handleLogout}
-                        className="w-full px-4 py-2 text-left text-caption-lg-500 text-gr-200 hover:bg-bg-200 hover:text-gr-100 border-t border-line-100"
-                      >
-                        로그아웃
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <Link
-                    href="/signup"
-                    className="h-9 rounded-sm px-4 text-caption-lg-500 text-gr-100 transition-colors hover:text-gr-300 flex items-center"
-                  >
-                    회원가입
-                  </Link>
-                  <button
-                    onClick={openLoginModal}
-                    className="flex items-center rounded-sm bg-primary px-4 text-caption-lg-500 text-white transition-all hover:opacity-90"
-                    style={{ height: '36px' }}
-                  >
-                    로그인
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Search Bar (expands below header) */}
-        {isMobileSearchOpen && (
-          <div className="border-t border-line-100 px-4 py-2 md:hidden">
-            <HeaderSearchBar
-              className="w-full"
-              autoFocus
-              onSearch={() => setIsMobileSearchOpen(false)}
-            />
-          </div>
-        )}
-      </header>
-
-      {/* Mobile Drawer Overlay */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
+    // 스크롤하면 화면에 붙은 막대 → 양옆·위에 여백이 생긴 둥근 띠로 떠 있게.
+    // 전체 높이는 64px 로 그대로라 아래 내용이 튀지 않는다. (위 여백 8px + 띠 56px)
+    <header
+      className={cn(
+        'sticky top-0 z-50 w-full transition-[padding,background-color] duration-300 ease-out',
+        scrolled ? 'bg-transparent px-2 pt-2 md:px-4' : 'border-b border-line-100 bg-bg-100',
       )}
-
-      {/* Mobile Drawer */}
+    >
       <div
-        className={`fixed left-0 top-14 z-40 h-[calc(100dvh-56px)] w-72 bg-bg-100 shadow-xl transition-transform duration-300 ease-in-out md:hidden ${
-          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={cn(
+          'mx-auto flex max-w-[1280px] items-center gap-4 border px-4 transition-all duration-300 ease-out md:gap-8 md:px-6',
+          scrolled
+            ? 'h-14 max-w-[1232px] rounded-2xl border-white/60 bg-bg-100/75 shadow-[0_8px_30px_rgba(0,0,0,.08)] backdrop-blur-xl md:px-5'
+            : 'h-16 rounded-none border-transparent bg-transparent shadow-none',
+        )}
       >
-        <div className="flex h-full flex-col">
-          {/* Nav Links */}
-          <nav className="flex flex-col border-b border-line-100 px-2 py-3">
-            {menuItems.map((item) => {
-              const isActive =
-                item.href === '/'
-                  ? pathname === '/' || pathname.startsWith('/prompts')
-                  : pathname.startsWith(item.href);
-              return (
+        {/* 왼쪽 */}
+        <div className="flex shrink-0 items-center gap-7">
+          <Link href="/" aria-label="Pikit 홈" className="flex items-center">
+            <img src="/logo.png" alt="Pikit" className="h-[22px] w-auto" />
+          </Link>
+          {navItems.length > 0 && (
+            <nav className="hidden items-center gap-6 md:flex">
+              {navItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center rounded-md px-4 py-3 text-body-500 transition-colors hover:bg-bg-200 hover:text-gr-100 ${
-                    isActive
-                      ? 'bg-bg-200 font-medium text-gr-100'
-                      : 'text-gr-200'
-                  }`}
+                  className={cn(
+                    'text-body-500 transition-colors hover:text-gr-100',
+                    pathname.startsWith(item.href) ? 'font-semibold text-gr-100' : 'text-gr-200',
+                  )}
                 >
                   {item.label}
                 </Link>
-              );
-            })}
-            {mounted && isAuthenticated && isAdmin && (
-              <Link
-                href="/admin/prompts"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`flex items-center rounded-md px-4 py-3 text-body-500 transition-colors hover:bg-bg-200 hover:text-gr-100 ${
-                  pathname.startsWith('/admin')
-                    ? 'bg-bg-200 font-medium text-gr-100'
-                    : 'text-gr-200'
-                }`}
-              >
-                프롬프트 관리
-              </Link>
-            )}
-          </nav>
+              ))}
+            </nav>
+          )}
+        </div>
 
-          {/* Auth Section */}
-          <div className="px-4 py-4">
-            {!mounted ? null : isAuthenticated && user ? (
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-3 rounded-md bg-bg-200 px-4 py-3">
-                  <div
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-caption-lg-500 text-primary"
-                    style={{ backgroundColor: '#FFF5EC' }}
-                  >
-                    {user.nickname?.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <p className="text-body-500 text-gr-100">
-                      {user.nickname}
-                      <span className="text-body-400"> 님</span>
-                    </p>
-                  </div>
-                </div>
-                <Link
-                  href="/my"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex w-full items-center justify-center rounded-md border border-line-100 py-2.5 text-caption-lg-500 text-gr-200 transition-colors hover:bg-bg-200 hover:text-gr-100"
-                >
-                  마이페이지
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="w-full rounded-md border border-line-100 py-2.5 text-caption-lg-500 text-gr-200 transition-colors hover:bg-bg-200 hover:text-gr-100"
-                >
-                  로그아웃
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <button
-                  onClick={() => {
-                    openLoginModal();
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className="w-full rounded-sm bg-primary py-2.5 text-caption-lg-500 text-white transition-all hover:opacity-90"
-                >
-                  로그인
-                </button>
-                <Link
-                  href="/signup"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex w-full items-center justify-center rounded-sm border border-line-100 py-2.5 text-caption-lg-500 text-gr-100 transition-colors hover:bg-bg-200"
-                >
-                  회원가입
-                </Link>
-              </div>
-            )}
-          </div>
+        {/* 가운데: PC 검색 (누르면 통합 검색이 열린다) */}
+        <button
+          type="button"
+          onClick={openSearch}
+          className="group mx-auto hidden h-10 w-full max-w-[560px] items-center gap-2.5 rounded-lg border border-line-100 bg-bg-100 px-3.5 text-left transition-colors hover:border-gr-400 md:flex"
+        >
+          <Search size={18} className="shrink-0 text-gr-300 group-hover:text-gr-200" />
+          <span className="flex-1 truncate text-caption-lg-400 text-gr-300">프롬프트를 검색하세요</span>
+          <kbd className="rounded-md border border-line-100 bg-bg-100 px-1.5 py-0.5 font-sans text-caption text-gr-300">/</kbd>
+        </button>
+
+        {/* 오른쪽 */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="검색"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gr-100 transition-colors hover:bg-bg-300 md:hidden"
+          >
+            <Search size={20} />
+          </button>
+
+          {!mounted ? (
+            <div className="h-9 w-[68px]" />
+          ) : isAuthenticated && user ? (
+            <AccountMenu nickname={user.nickname} isAdmin={isAdmin} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => openLoginModal()}
+              className="h-9 rounded-md bg-primary px-4 text-caption-lg-500 text-white transition-opacity hover:opacity-90"
+            >
+              로그인
+            </button>
+          )}
         </div>
       </div>
-
-      <LoginModal />
-    </>
+    </header>
   );
 };
+
+// 계정 드롭다운: 북마크 / 계정 설정 / (관리자, 휴대폰에서만) 프롬프트 관리 / 로그아웃
+function AccountMenu({ nickname, isAdmin }: { nickname: string; isAdmin: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const logout = async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      /* 무시 */
+    }
+    clearAuth();
+    setOpen(false);
+    if (pathname === '/') window.location.reload();
+    else router.push('/');
+  };
+
+  const itemClass =
+    'flex h-11 w-full items-center rounded-md px-3 text-left text-caption-lg-500 text-gr-100 transition-colors hover:bg-bg-200';
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={cn(
+          'flex h-9 max-w-[180px] items-center gap-1 rounded-md pl-3 pr-2 text-caption-lg-500 text-gr-100 transition-colors hover:bg-bg-300',
+          open && 'bg-bg-300',
+        )}
+      >
+        <span className="truncate">{nickname}</span>
+        <span className="shrink-0 font-normal">님</span>
+        <ChevronDown size={16} className={cn('shrink-0 text-gr-200 transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="fixed left-4 right-4 top-[60px] z-50 rounded-xl border border-line-100 bg-bg-100 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.12)] animate-[pop-in_.14s_ease-out] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[240px]"
+        >
+          <Link href="/bookmarks" role="menuitem" className={itemClass}>
+            북마크
+          </Link>
+          <Link href="/settings" role="menuitem" className={itemClass}>
+            계정 설정
+          </Link>
+          {isAdmin && (
+            <Link href="/admin/prompts" role="menuitem" className={cn(itemClass, 'md:hidden')}>
+              프롬프트 관리
+            </Link>
+          )}
+          <button type="button" role="menuitem" onClick={logout} className={cn(itemClass, 'text-gr-200')}>
+            로그아웃
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export { Header };

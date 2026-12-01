@@ -1,14 +1,22 @@
+// 서버가 느릴 때 빈 화면 대신 보여 주는 자리표시 카드. 실제 카드와 크기가 같다.
 export default function PromptCardSkeleton() {
   return (
-    <div className="block">
-      <div className="aspect-[16/10] rounded-xl bg-bg-200 animate-pulse" />
-      <div className="mt-3">
-        <div className="h-5 bg-bg-200 rounded animate-pulse mb-2 w-3/4" />
-        <div className="flex justify-between items-center">
-          <div className="h-4 bg-bg-200 rounded animate-pulse w-20" />
-          <div className="h-7 bg-bg-200 rounded animate-pulse w-24" />
-        </div>
+    <div aria-hidden className="overflow-hidden rounded-xl border border-line-100">
+      <div className="skeleton aspect-[4/3] w-full" />
+      <div className="px-3 py-3">
+        <div className="skeleton h-5 w-3/4 rounded" />
+        <div className="skeleton mt-1.5 h-4 w-16 rounded" />
       </div>
+    </div>
+  );
+}
+
+export function PromptGridSkeleton({ count = 8 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <PromptCardSkeleton key={i} />
+      ))}
     </div>
   );
 }

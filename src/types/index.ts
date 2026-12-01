@@ -34,6 +34,8 @@ export interface PromptListItem {
   copyCount: number;
   likeCount: number;
   bookmarkCount: number;
+  /** 본 사람 수. 목록 응답에도 넣어 달라고 백엔드에 요청 필요 */
+  viewCount?: number;
   author: AuthorInfo;
   createdAt: string;
   isLiked: boolean;
@@ -77,6 +79,8 @@ export interface PromptAdminItem {
   visible: boolean;
   copyCount: number;
   createdAt: string;
+  /** 주제 (src/lib/categories.ts 의 key). 백엔드 추가 필요 */
+  category?: string;
 }
 
 export interface SignupRequest {

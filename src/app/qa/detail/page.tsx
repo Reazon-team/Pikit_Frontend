@@ -238,7 +238,7 @@ function QuestionDetailContent() {
                     ) : (
                         <div className="border border-line-100 rounded-lg p-4 text-center text-body-400 text-gr-300 bg-bg-100">
                             댓글을 작성하려면{' '}
-                            <button onClick={openLoginModal} className="text-primary hover:underline font-medium">
+                            <button onClick={() => openLoginModal()} className="text-primary hover:underline font-medium">
                                 로그인
                             </button>
                             이 필요합니다
