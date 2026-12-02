@@ -62,26 +62,24 @@ function useIsDesktop() {
 function HeroSlides({ items }: { items: PromptListItem[] | null }) {
   const openDetail = useOpenDetail();
   const [index, setIndex] = useState(0);
-  const [hover, setHover] = useState(false);
   const touchX = useRef<number | null>(null);
   const total = items?.length ?? 0;
   const desktop = useIsDesktop();
 
   const go = useCallback((d: number) => total && setIndex((i) => (i + d + total) % total), [total]);
 
-  // 6초마다 다음 장. 마우스를 올리면 멈춘다.
+  // 6초마다 다음 장. 직접 넘기거나 막대를 누르면 그때부터 다시 6초를 센다.
+  // (마우스를 올리면 멈추던 것은 뺐다: 큰 영역이라 늘 멈춰 있었고, 휴대폰은 한 번 누르면 계속 멈췄다)
   useEffect(() => {
-    if (hover || total < 2) return;
+    if (total < 2) return;
     const t = setTimeout(() => go(1), AUTOPLAY_MS);
     return () => clearTimeout(t);
-  }, [hover, total, go, index]);
+  }, [total, go, index]);
 
   const p = items?.[index];
 
   return (
     <div
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
       // 휴대폰: 옆으로 밀어서 넘기기
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
@@ -308,29 +306,65 @@ function DesktopTrack({
   );
 }
 
-// 휴대폰·좁은 화면: 카드를 한 줄로 늘어놓고 줄 전체를 옆으로 밀어 넘긴다
+// 휴대폰·좁은 화면: 카드를 한 줄로 늘어놓고 줄 전체를 옆으로 밀어 넘긴다.
+// 끝 → 처음(또는 처음 → 끝)도 같은 방향으로 한 칸만 넘어가도록 양 끝에 복사본을 하나씩 붙이고,
+// 복사본에 도착하면 움직임 없이 진짜 자리로 몰래 옮긴다(되감기처럼 쓩 돌아가지 않게).
 function MobileTrack({ items, index, onOpen }: { items: PromptListItem[]; index: number; onOpen: (id: number) => void }) {
+  const total = items.length;
+  const loop = total > 1;
+  const slides = loop ? [items[total - 1], ...items, items[0]] : items;
+  const [pos, setPos] = useState(loop ? index + 1 : 0);
+  const [animate, setAnimate] = useState(true);
+  const [last, setLast] = useState(index);
+
+  if (last !== index) {
+    let target = loop ? index + 1 : 0;
+    if (loop && last === total - 1 && index === 0) target = total + 1; // 끝 → 처음: 오른쪽 복사본으로
+    else if (loop && last === 0 && index === total - 1) target = 0; // 처음 → 끝: 왼쪽 복사본으로
+    setLast(index);
+    setAnimate(true);
+    setPos(target);
+  }
+
+  const onEnd = () => {
+    if (pos === total + 1) {
+      setAnimate(false);
+      setPos(1);
+    } else if (loop && pos === 0) {
+      setAnimate(false);
+      setPos(total);
+    }
+  };
+
   return (
     <div className="overflow-hidden rounded-3xl">
-      <div className="flex" style={{ transform: `translateX(-${index * 100}%)`, transition: `transform ${MOVE}` }}>
-        {items.map((it, i) => (
-          <div key={it.id} className="w-full shrink-0 px-px" aria-hidden={i !== index}>
-            <button
-              type="button"
-              tabIndex={i === index ? 0 : -1}
-              onClick={() => onOpen(it.id)}
-              aria-label={`${it.title} 자세히 보기`}
-              className="grid w-full gap-4 rounded-3xl border border-line-100 bg-white p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-bg-300 md:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] md:p-4"
-            >
-              <div className="relative order-2 aspect-[4/3] w-full overflow-hidden rounded-2xl bg-bg-300 md:order-none md:col-start-2 md:row-start-1">
-                <img src={it.afterImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-              </div>
-              <div className="order-1 flex flex-col px-1 pt-1 md:order-none md:col-start-1 md:row-start-1 md:px-3 md:py-3">
-                <HeroText p={it} rank={i + 1} />
-              </div>
-            </button>
-          </div>
-        ))}
+      <div
+        className="flex"
+        onTransitionEnd={(e) => e.target === e.currentTarget && onEnd()}
+        style={{ transform: `translateX(-${pos * 100}%)`, transition: animate ? `transform ${MOVE}` : 'none' }}
+      >
+        {slides.map((it, k) => {
+          const real = loop ? (k - 1 + total) % total : k;
+          const active = k === pos;
+          return (
+            <div key={`${k}-${it.id}`} className="w-full shrink-0 px-px" aria-hidden={!active}>
+              <button
+                type="button"
+                tabIndex={active ? 0 : -1}
+                onClick={() => onOpen(it.id)}
+                aria-label={`${it.title} 자세히 보기`}
+                className="grid w-full gap-4 rounded-3xl border border-line-100 bg-white p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-bg-300 md:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] md:p-4"
+              >
+                <div className="relative order-2 aspect-[4/3] w-full overflow-hidden rounded-2xl bg-bg-300 md:order-none md:col-start-2 md:row-start-1">
+                  <img src={it.afterImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                </div>
+                <div className="order-1 flex flex-col px-1 pt-1 md:order-none md:col-start-1 md:row-start-1 md:px-3 md:py-3">
+                  <HeroText p={it} rank={real + 1} />
+                </div>
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
