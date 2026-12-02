@@ -1,10 +1,10 @@
 'use client';
 
+import { useOpenDetail } from '@/hooks/useOpenDetail';
 import { useState } from 'react';
-import { Bookmark, Check, Copy, Eye, FileText } from 'lucide-react';
+import { Bookmark, Check, Copy, Eye } from 'lucide-react';
 import type { PromptListItem } from '@/types';
 import { cn } from '@/lib/utils';
-import { useUIStore } from '@/stores/uiStore';
 import { usePatchedPrompt } from '@/stores/promptStore';
 import { usePromptActions } from '@/hooks/usePromptActions';
 import IconButton from '@/components/ui/IconButton';
@@ -21,7 +21,7 @@ export function formatCount(n: number) {
 
 export default function PromptCard({ prompt: raw, onBookmarkChange }: PromptCardProps) {
   const prompt = usePatchedPrompt(raw);
-  const openDetail = useUIStore((s) => s.openDetail);
+  const openDetail = useOpenDetail();
   const { copy, toggleBookmark } = usePromptActions();
   const [copied, setCopied] = useState(false);
 
@@ -49,30 +49,7 @@ export default function PromptCard({ prompt: raw, onBookmarkChange }: PromptCard
           aria-label={`${prompt.title} 자세히 보기`}
           className="absolute inset-0 block outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
-          {prompt.type === 'text' && prompt.afterImageUrl ? (
-          // 텍스트 프롬프트 + 카드 이미지: 사진 위 왼쪽에 「텍스트」 표시
-          <>
-            <img src={prompt.afterImageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-            <span className="pointer-events-none absolute left-2.5 top-2.5 flex h-6 items-center gap-1 rounded-full bg-black/55 px-2 text-caption font-medium text-white backdrop-blur">
-              <FileText size={12} aria-hidden />
-              텍스트
-            </span>
-          </>
-        ) : prompt.type === 'text' ? (
-          // 텍스트 프롬프트인데 이미지가 없을 때: 본문 앞부분을 종이처럼
-          <div className="absolute inset-0 flex flex-col rounded-xl border border-line-100 bg-bg-200 p-4 text-left md:p-5">
-            <span className="flex items-center gap-1 text-caption font-medium text-primary">
-              <FileText size={13} aria-hidden />
-              텍스트
-            </span>
-            <p className="mt-2 line-clamp-3 whitespace-pre-line md:line-clamp-5 break-keep text-caption-lg-400 leading-[1.6] text-gr-200">
-              {prompt.description}
-            </p>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 rounded-b-xl bg-gradient-to-t from-bg-200 to-transparent" />
-          </div>
-        ) : (
           <img src={prompt.afterImageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-        )}
         </button>
         <div className="absolute bottom-2.5 right-2.5 flex gap-1.5">
           <IconButton

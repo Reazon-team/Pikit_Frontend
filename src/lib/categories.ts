@@ -19,3 +19,15 @@ export const CATEGORIES: Category[] = [
   { key: 'food', label: '음식', icon: UtensilsCrossed },
   { key: 'etc', label: '기타', icon: MoreHorizontal },
 ];
+
+// 텍스트 프롬프트 전용 주제. 텍스트 목록 칩과 관리 등록 창에서 쓴다.
+export const TEXT_CATEGORIES: Category[] = [
+  { key: ALL_CATEGORY, label: '전체', icon: LayoutGrid },
+  { key: 'fortune', label: '운세', icon: LayoutGrid },
+  { key: 'tarot', label: '타로', icon: LayoutGrid },
+  { key: 'love', label: '연애', icon: LayoutGrid },
+  { key: 'work', label: '일·공부', icon: LayoutGrid },
+  { key: 'etc', label: '기타', icon: MoreHorizontal },
+];
+
+export const categoriesFor = (type: 'image' | 'text' | undefined) => (type === 'text' ? TEXT_CATEGORIES : CATEGORIES);

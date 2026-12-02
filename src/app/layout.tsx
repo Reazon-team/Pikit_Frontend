@@ -43,8 +43,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className="h-full" data-theme="dark">
+    <html lang="ko" className="h-full" data-theme="dark" suppressHydrationWarning>
       <head>
+        {/* 밝은/어두운 화면: 저장된 값을 그리기 전에 먼저 적용 (기본은 어두운 화면) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem('pikit-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
         {/* Google tag (gtag.js) */}
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-RWVV2ST96Z"></script>
         <script

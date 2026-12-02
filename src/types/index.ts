@@ -150,3 +150,10 @@ export interface PageResponse<T> {
   totalPages: number;
   totalElements: number;
 }
+
+// 주제(카테고리). key 는 서버 값, label 은 화면 글자, count 는 이 주제의 프롬프트 수(관리용)
+export interface CategoryItem {
+  key: string;
+  label: string;
+  count?: number;
+}

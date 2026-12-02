@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenDetail } from '@/hooks/useOpenDetail';
 import { useEffect, useRef, useState } from "react";
 import { FileText, Search, X } from "lucide-react";
 import { promptApi } from "@/lib/api";
@@ -15,7 +16,7 @@ import type { PromptListItem } from "@/types";
 export default function SearchOverlay() {
   const open = useUIStore((s) => s.isSearchOpen);
   const close = useUIStore((s) => s.closeSearch);
-  const openDetail = useUIStore((s) => s.openDetail);
+  const openDetail = useOpenDetail();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PromptListItem[] | null>(null);

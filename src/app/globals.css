@@ -135,3 +135,45 @@ body {
 }
 
 html { scroll-behavior: smooth; }
+
+/* 메인 맨 위 배경: 주황·복숭아·분홍·보라가 번진 그라데이션. 아래는 페이지 바탕으로 자연스럽게 이어진다 */
+:root {
+  --glow-1: rgba(255, 128, 56, 0.45);
+  --glow-2: rgba(255, 122, 162, 0.32);
+  --glow-3: rgba(167, 139, 250, 0.30);
+  --glow-4: rgba(255, 196, 110, 0.42);
+}
+:root[data-theme='dark'] {
+  --glow-1: rgba(255, 112, 40, 0.34);
+  --glow-2: rgba(255, 92, 140, 0.20);
+  --glow-3: rgba(140, 110, 255, 0.20);
+  --glow-4: rgba(255, 180, 80, 0.16);
+}
+.hero-glow {
+  background:
+    radial-gradient(55% 60% at 12% 18%, var(--glow-4), transparent 70%),
+    radial-gradient(50% 55% at 42% 8%, var(--glow-1), transparent 70%),
+    radial-gradient(45% 55% at 88% 22%, var(--glow-3), transparent 70%),
+    radial-gradient(50% 50% at 72% 70%, var(--glow-2), transparent 70%),
+    radial-gradient(45% 45% at 22% 78%, var(--glow-1), transparent 70%),
+    var(--color-bg-100);
+  background-size: 140% 140%;
+  animation: hero-drift 24s ease-in-out infinite alternate;
+}
+.hero-glow::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  background: linear-gradient(to bottom, transparent, var(--color-bg-100));
+}
+/* 메인 맨 위 글: 넘기는 방향에서 미끄러져 들어온다 */
+@keyframes hero-text-next { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes hero-text-prev { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes hero-drift {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 60%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-glow { animation: none; }
+}

@@ -36,7 +36,7 @@ export default function SettingsPage() {
     );
 
   return (
-    <div className="mx-auto max-w-[640px] px-4 pb-24 pt-8 md:px-6 md:pt-12">
+    <div className="mx-auto max-w-[640px] px-4 pb-24 pt-4 md:px-6 md:pt-8">
       <h1 className="text-heading-md text-gr-100 md:text-heading-lg">계정 설정</h1>
       <p className="mt-1 text-body-400 text-gr-200">
         <span className="font-semibold text-gr-100">{user.nickname}</span> 님 · {user.username}

@@ -7,12 +7,13 @@ import { useToastStore } from '@/stores/toastStore';
 import { adminApi } from '@/lib/api';
 import type { PromptAdminItem } from '@/types';
 import PromptFormModal from '@/components/admin/PromptFormModal';
+import CategoryManager from '@/components/admin/CategoryManager';
+import { cn } from '@/lib/utils';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import EmptyState from '@/components/common/EmptyState';
 import Switch from '@/components/ui/Switch';
 import Button from '@/components/ui/Button';
 import IconButton from '@/components/ui/IconButton';
-import Chip from '@/components/ui/Chip';
 import Badge from '@/components/ui/Badge';
 import { formatCount } from '@/components/cards/PromptCard';
 import { useMounted } from '@/hooks/useMounted';
@@ -28,9 +29,9 @@ export default function AdminPromptsPage() {
   return <AdminContent />;
 }
 
-type SortKey = 'title' | 'copyCount' | 'visible' | 'createdAt';
-// 처음 눌렀을 때 방향: 제목 가나다순, 복사 많은 순, 노출된 것 먼저, 최신순
-const DEFAULT_DIR: Record<SortKey, 'asc' | 'desc'> = { title: 'asc', copyCount: 'desc', visible: 'desc', createdAt: 'desc' };
+type SortKey = 'title' | 'type' | 'copyCount' | 'visible' | 'createdAt';
+// 처음 눌렀을 때 방향: 제목 가나다순, 종류 이미지 먼저, 복사 많은 순, 노출된 것 먼저, 최신순
+const DEFAULT_DIR: Record<SortKey, 'asc' | 'desc'> = { title: 'asc', type: 'asc', copyCount: 'desc', visible: 'desc', createdAt: 'desc' };
 
 // 누르면 정렬되는 표 머리글. 지금 정렬 중인 칸만 진하게 + 화살표
 function SortHeader({
@@ -73,11 +74,12 @@ function formatDate(iso: string) {
 function AdminContent() {
   const showToast = useToastStore((s) => s.show);
   const [prompts, setPrompts] = useState<PromptAdminItem[] | null>(null);
-  const [typeFilter, setTypeFilter] = useState<'all' | 'image' | 'text'>('all');
   // 표 머리글 눌러서 정렬. 기본은 등록일 최신순
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'createdAt', dir: 'desc' });
   const onSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: DEFAULT_DIR[key] }));
+  const [tab, setTab] = useState<'prompts' | 'categories'>('prompts');
+  const [catCreating, setCatCreating] = useState(false);
   const [form, setForm] = useState<{ mode: 'create' | 'edit'; item: PromptAdminItem | null } | null>(null);
   const [deleting, setDeleting] = useState<PromptAdminItem | null>(null);
 
@@ -98,15 +100,16 @@ function AdminContent() {
   const filtered = useMemo(
     () =>
       (prompts ?? [])
-        .filter((p) => typeFilter === 'all' || (p.type ?? 'image') === typeFilter)
         .sort((a, b) => {
           const sign = sort.dir === 'asc' ? 1 : -1;
           if (sort.key === 'title') return sign * a.title.localeCompare(b.title, 'ko');
           if (sort.key === 'copyCount') return sign * (a.copyCount - b.copyCount);
+          // 종류: 올림 = 이미지 먼저, 내림 = 텍스트 먼저
+          if (sort.key === 'type') return sign * (a.type ?? 'image').localeCompare(b.type ?? 'image');
           if (sort.key === 'visible') return sign * (Number(a.visible) - Number(b.visible));
           return sign * a.createdAt.localeCompare(b.createdAt);
         }),
-    [prompts, typeFilter, sort],
+    [prompts, sort],
   );
 
   const toggleVisible = async (p: PromptAdminItem) => {
@@ -146,37 +149,55 @@ function AdminContent() {
   );
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-8 md:px-6 md:pt-12">
-      {/* 위: 제목 + 등록 */}
-      <div className="mb-6 flex items-center justify-between gap-3 md:mb-8">
-        <h1 className="text-heading-md text-gr-100 md:text-heading-lg">
-          관리
-          {prompts && <span className="ml-1.5 text-primary">{prompts.length}</span>}
-          {prompts && <span className="font-normal">개</span>}
-        </h1>
-        <Button size="sm" onClick={() => setForm({ mode: 'create', item: null })}>
-          <Plus size={16} />
-          등록
-        </Button>
+    <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-4 md:px-6 md:pt-8">
+      {/* 위: 제목 */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-heading-md text-gr-100 md:text-heading-lg">관리</h1>
       </div>
 
-      {/* 종류 칩 */}
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex gap-1.5">
-          {(
-            [
-              { key: 'all', label: '전체' },
-              { key: 'image', label: '이미지' },
-              { key: 'text', label: '텍스트' },
-            ] as const
-          ).map((o) => (
-            <Chip key={o.key} selected={typeFilter === o.key} onClick={() => setTypeFilter(o.key)}>
-              {o.label}
-            </Chip>
-          ))}
-        </div>
+      {/* 탭: 프롬프트 / 카테고리 — 헤더 메뉴와 같은 글자 버튼 */}
+      <div className="mb-5 mt-3 flex items-center justify-between gap-3 md:mb-6">
+      <div role="tablist" aria-label="관리 메뉴" className="-ml-3 flex items-center gap-1">
+        {(
+          [
+            { key: 'prompts', label: '프롬프트', count: prompts?.length },
+            { key: 'categories', label: '카테고리' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={cn(
+              'flex h-9 items-center gap-1.5 rounded-full px-3 text-body-500 transition-colors',
+              tab === t.key ? 'font-semibold text-gr-100' : 'text-gr-300 hover:text-gr-100',
+            )}
+          >
+            {t.label}
+            {'count' in t && t.count !== undefined && <span className={tab === t.key ? 'text-primary' : ''}>{t.count}</span>}
+          </button>
+        ))}
       </div>
 
+        {tab === 'prompts' ? (
+          <Button size="sm" onClick={() => setForm({ mode: 'create', item: null })}>
+            <Plus size={16} />
+            프롬프트 등록
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => setCatCreating(true)}>
+            <Plus size={16} />
+            카테고리 등록
+          </Button>
+        )}
+      </div>
+
+      {tab === 'categories' ? (
+        <CategoryManager creating={catCreating} onCloseCreate={() => setCatCreating(false)} />
+      ) : (
+      <>
       {prompts === null ? (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -200,7 +221,9 @@ function AdminContent() {
                   <th className="py-3 pl-2 font-medium">
                     <SortHeader label="제목" k="title" sort={sort} onSort={onSort} />
                   </th>
-                  <th className="w-24 py-3 text-center font-medium">종류</th>
+                  <th className="w-24 py-3 text-center font-medium">
+                    <SortHeader label="종류" k="type" sort={sort} onSort={onSort} center />
+                  </th>
                   <th className="w-28 py-3 text-center font-medium">
                     <SortHeader label="복사 수" k="copyCount" sort={sort} onSort={onSort} center />
                   </th>
@@ -264,18 +287,16 @@ function AdminContent() {
         </>
       )}
 
+      </>
+      )}
+
       {form && (
-        <PromptFormModal
-          mode={form.mode}
-          initialData={form.item}
-          onClose={() => setForm(null)}
-          onSuccess={fetchPrompts}
-        />
+        <PromptFormModal mode={form.mode} initialData={form.item} onClose={() => setForm(null)} onSuccess={fetchPrompts} />
       )}
       <ConfirmDialog
         open={!!deleting}
         title="프롬프트를 삭제할까요?"
-        description={deleting ? `“${deleting.title}”을(를) 삭제하면 되돌릴 수 없어요.` : undefined}
+        description={deleting ? `「${deleting.title}」 삭제 후에는 되돌릴 수 없어요.` : undefined}
         confirmLabel="삭제"
         danger
         onConfirm={confirmDelete}

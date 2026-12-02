@@ -10,6 +10,7 @@ import { authApi } from '@/lib/api';
 import { FEATURE_QA } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import Button from '@/components/ui/Button';
+import ThemeToggle from '@/components/layout/ThemeToggle';
 
 // 헤더 (기획서 6.1·6.2)
 // 왼쪽: 로고 + (관리자) 관리 / 가운데(PC): 넓은 검색 / 오른쪽: 🔍(휴대폰) + [로그인] 또는 [닉네임 님 ⌄]
@@ -67,7 +68,7 @@ const Header = () => {
         scrolled
           ? 'bg-transparent px-2 pt-2 md:px-4'
           : onBrand
-            ? 'bg-primary-tint'
+            ? 'bg-transparent'
             : 'bg-bg-100',
       )}
     >
@@ -93,8 +94,8 @@ const Header = () => {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'hidden h-9 items-center rounded-full px-2.5 text-body-500 transition-colors hover:text-gr-100 md:flex md:px-3',
-                  pathname.startsWith(item.href) ? 'font-semibold text-gr-100' : 'text-gr-300',
+                  'hidden h-9 items-center rounded-full px-2.5 text-body-500 text-gr-100 transition-opacity hover:opacity-85 md:flex md:px-3',
+                  pathname.startsWith(item.href) && 'font-semibold',
                 )}
               >
                 {item.label}
@@ -137,6 +138,8 @@ const Header = () => {
           >
             <Search size={20} />
           </button>
+
+          <ThemeToggle onBrand={onBrand} />
 
           {!mounted ? (
             <div className="h-9 w-[68px]" />
@@ -262,10 +265,8 @@ export function KindMenu({ onBrand }: { onBrand?: boolean }) {
               window.scrollTo({ top: 0 });
             }}
             className={cn(
-              'h-9 rounded-full px-2.5 text-body-500 transition-colors md:px-3',
-              active
-                ? 'font-semibold text-gr-100'
-                : 'text-gr-300 hover:text-gr-100',
+              'h-9 rounded-full px-2.5 text-body-500 text-gr-100 transition-opacity hover:opacity-85 md:px-3',
+              active && 'font-semibold',
             )}
           >
             {it.label}

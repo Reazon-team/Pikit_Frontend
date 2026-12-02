@@ -12,9 +12,9 @@ import { adminApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useToastStore } from '@/stores/toastStore';
 import type { PromptAdminItem } from '@/types';
-import { ALL_CATEGORY, CATEGORIES } from '@/lib/categories';
+import { useCategories } from '@/stores/categoryStore';
 
-interface PromptFormModalProps {
+interface PromptFormProps {
   mode: 'create' | 'edit';
   initialData?: PromptAdminItem | null;
   onClose: () => void;
@@ -26,8 +26,8 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'im
 
 type Errors = Partial<Record<'title' | 'category' | 'images' | 'promptText', string>>;
 
-// 프롬프트 등록·수정 (기획서 13.2)
-export default function PromptFormModal({ mode, initialData, onClose, onSuccess }: PromptFormModalProps) {
+// 프롬프트 등록·수정 창 (기획서 13.2)
+export default function PromptFormModal({ mode, initialData, onClose, onSuccess }: PromptFormProps) {
   const [title, setTitle] = useState(initialData?.title ?? '');
   const [beforeImageUrl, setBefore] = useState(initialData?.beforeImageUrl ?? '');
   const [afterImageUrl, setAfter] = useState(initialData?.afterImageUrl ?? '');
@@ -36,6 +36,7 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
   const [category, setCategory] = useState(initialData?.category ?? '');
   const [type, setType] = useState<'image' | 'text'>(initialData?.type ?? 'image');
   const isText = type === 'text';
+  const topics = useCategories(type);
   const [uploading, setUploading] = useState<{ before: boolean; after: boolean }>({ before: false, after: false });
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -68,7 +69,7 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
     const next: Errors = {};
     if (!title.trim()) next.title = '제목을 입력해주세요.';
     // 텍스트는 주제가 없고(아직 '전체'뿐) 카드용 이미지 한 장만 받는다
-    if (!isText && !category) next.category = '주제를 골라주세요.';
+    if (!category) next.category = '카테고리를 골라주세요.';
     if (!isText && (!beforeImageUrl || !afterImageUrl)) next.images = '전 이미지와 후 이미지를 모두 올려주세요.';
     if (isText && !afterImageUrl) next.images = '카드에 보여 줄 이미지를 올려주세요.';
     if (!promptText.trim()) next.promptText = '프롬프트를 입력해주세요.';
@@ -78,7 +79,7 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
     setSubmitting(true);
     try {
       const payload = isText
-        ? { type, title: title.trim(), category: 'etc', beforeImageUrl: '', afterImageUrl, promptText, visible }
+        ? { type, title: title.trim(), category, beforeImageUrl: '', afterImageUrl, promptText, visible }
         : { type, title: title.trim(), category, beforeImageUrl, afterImageUrl, promptText, visible };
       if (mode === 'create') await adminApi.createPrompt(payload);
       else await adminApi.updatePrompt(initialData!.id, payload);
@@ -101,7 +102,7 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 pb-4 pt-3">
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <div>
             <p className="mb-2 text-caption-lg-500 text-gr-100">종류</p>
             <div role="radiogroup" aria-label="종류" className="flex gap-1.5">
@@ -117,6 +118,7 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
                   aria-checked={type === o.key}
                   selected={type === o.key}
                   onClick={() => {
+                    if (o.key !== type) setCategory('');
                     setType(o.key);
                     setErrors((x) => ({ ...x, category: undefined, images: undefined }));
                   }}
@@ -138,12 +140,10 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
             error={errors.title}
           />
 
-          {!isText && (
-            <>
           <div>
-            <p className="mb-2 text-caption-lg-500 text-gr-100">주제</p>
+            <p className="mb-2 text-caption-lg-500 text-gr-100">카테고리</p>
             <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.filter((c) => c.key !== ALL_CATEGORY).map(({ key, label }) => (
+              {topics.map(({ key, label }) => (
                 <Chip
                   key={key}
                   selected={category === key}
@@ -158,6 +158,9 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
             </div>
             {errors.category && <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.category}</p>}
           </div>
+
+          {!isText && (
+            <>
 
           <div>
             <p className="mb-2 text-caption-lg-500 text-gr-100">이미지</p>
@@ -175,14 +178,15 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
 
           {isText && (
             <div>
-              <p className="mb-2 text-caption-lg-500 text-gr-100">카드 이미지</p>
+              <p className="mb-2 text-caption-lg-500 text-gr-100">이미지</p>
               <div className="w-1/2 pr-1.5">
-                <ImageDrop label="카드 이미지" url={afterImageUrl} uploading={uploading.after} invalid={!!errors.images && !afterImageUrl}
+                <ImageDrop label="썸네일" url={afterImageUrl} uploading={uploading.after} invalid={!!errors.images && !afterImageUrl}
                   onFile={(f) => upload(f, 'after')} onClear={() => setAfter('')} />
               </div>
               {errors.images && <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.images}</p>}
             </div>
           )}
+
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="prompt-text" className="text-caption-lg-500 text-gr-100">프롬프트</label>
@@ -212,7 +216,7 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
       </div>
 
       {/* 창 아래 버튼 규칙: 취소(테두리) + 확인(주황), 같은 너비 48px */}
-      <div className="grid grid-cols-2 gap-2 border-t border-line-100 px-6 py-4">
+      <div className="grid grid-cols-2 gap-2 px-6 pb-6 pt-4">
         <Button variant="secondary" size="lg" onClick={onClose}>
           취소
         </Button>

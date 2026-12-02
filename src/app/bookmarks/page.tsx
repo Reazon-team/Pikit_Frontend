@@ -71,7 +71,7 @@ export default function BookmarksPage() {
 
 function Shell({ count, children }: { count?: number; children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-8 md:px-6 md:pt-12">
+    <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-4 md:px-6 md:pt-8">
       <h1 className="mb-6 text-heading-md text-gr-100 md:mb-8 md:text-heading-lg">
         북마크{count !== undefined && <span className="ml-1.5 text-primary">{count}</span>}
         {count !== undefined && <span className="font-normal">개</span>}

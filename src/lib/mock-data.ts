@@ -1,6 +1,7 @@
 // 가짜 데이터 모드(NEXT_PUBLIC_USE_MOCK=true)에서만 쓰는 서버 흉내.
 // 실제 서버 주소 대신 이 파일이 응답한다. 상태는 탭을 닫기 전까지 sessionStorage 에 남는다.
 
+import { ALL_CATEGORY, CATEGORIES, TEXT_CATEGORIES } from '@/lib/categories';
 import type {
   AuthResponse,
   PageResponse,
@@ -31,6 +32,7 @@ interface MockState {
   prompts: MockPrompt[];
   bookmarks: number[];
   nextId: number;
+  categories?: Record<'image' | 'text', { key: string; label: string }[]>;
 }
 
 const TITLES = [
@@ -97,13 +99,13 @@ const SAMPLE_TEXT_PROMPTS = (startId: number): MockPrompt[] => [
 
 말투는 따뜻하게, 너무 겁주지 말고 현실적인 조언을 섞어줘.`,
     beforeImageUrl: '',
-    afterImageUrl: '',
+    afterImageUrl: '/dummy/text-1.svg',
     copyCount: 86,
     bookmarkCount: 9,
     viewCount: 412,
     visible: true,
     createdAt: '2026-11-28T09:00:00',
-    category: 'etc',
+    category: 'fortune',
     type: 'text',
   },
   {
@@ -119,13 +121,13 @@ const SAMPLE_TEXT_PROMPTS = (startId: number): MockPrompt[] => [
 
 마지막에 한 줄 응원 문장으로 마무리해줘.`,
     beforeImageUrl: '',
-    afterImageUrl: '',
+    afterImageUrl: '/dummy/text-2.svg',
     copyCount: 41,
     bookmarkCount: 4,
     viewCount: 198,
     visible: true,
     createdAt: '2026-11-30T09:00:00',
-    category: 'etc',
+    category: 'tarot',
     type: 'text',
   },
 ];
@@ -154,7 +156,7 @@ function initialState(): MockState {
   };
 }
 
-const STORAGE_KEY = USE_REAL_SEED ? 'pikit-mock-real-v3' : 'pikit-mock-v5';
+const STORAGE_KEY = USE_REAL_SEED ? 'pikit-mock-real-v5' : 'pikit-mock-v7';
 
 function load(): MockState {
   if (typeof window === 'undefined') return initialState();
@@ -183,8 +185,8 @@ function toListItem(p: MockPrompt, state: MockState, loggedIn: boolean): PromptL
   return {
     id: p.id,
     title: p.title,
-    // 텍스트 프롬프트는 카드에 본문 앞부분을 보여 준다
-    description: p.type === 'text' ? p.promptText.slice(0, 160) : null,
+    // 메인 맨 위 카드에 프롬프트 앞부분을 보여 준다(이미지·텍스트 모두). 길면 끝에 …
+    description: p.promptText.length > 160 ? `${p.promptText.slice(0, 160).trimEnd()}…` : p.promptText,
     beforeImageUrl: p.beforeImageUrl,
     afterImageUrl: p.afterImageUrl,
     aiModel: null,
@@ -280,6 +282,64 @@ export async function mockRequest<T>(endpoint: string, options: RequestInit = {}
   const page = Number(q.get('page') ?? 0);
   const size = (fallback: number) => Number(q.get('size') ?? fallback);
 
+  // ── 주제(카테고리) ──
+  if (!state.categories) {
+    const strip = (list: { key: string; label: string }[]) =>
+      list.filter((c) => c.key !== ALL_CATEGORY).map(({ key, label }) => ({ key, label }));
+    state.categories = { image: strip(CATEGORIES), text: strip(TEXT_CATEGORIES) };
+  }
+  const cats = state.categories;
+  const withCount = (type: 'image' | 'text') =>
+    cats[type].map((c) => ({
+      ...c,
+      count: state.prompts.filter((p) => (p.type ?? 'image') === type && p.category === c.key).length,
+    }));
+  if (path === '/api/categories' && method === 'GET') {
+    const type = (q.get('type') === 'text' ? 'text' : 'image') as 'image' | 'text';
+    return done(withCount(type));
+  }
+  if (path === '/api/admin/categories' && method === 'POST') {
+    const type = body.type as 'image' | 'text';
+    const label = String(body.label ?? '').trim();
+    if (!label) throw new Error('카테고리 이름을 입력해 주세요.');
+    if (cats[type].some((c) => c.label === label)) throw new Error('이미 있는 카테고리예요.');
+    const created = { key: `c${Date.now().toString(36)}`, label };
+    // 「기타」는 늘 맨 뒤
+    const etc = cats[type].findIndex((c) => c.key === 'etc');
+    if (etc >= 0) cats[type].splice(etc, 0, created);
+    else cats[type].push(created);
+    return done({ ...created, count: 0 });
+  }
+  if (path === '/api/admin/categories/order' && method === 'PUT') {
+    const type = body.type as 'image' | 'text';
+    const keys = body.keys as string[];
+    cats[type] = keys.map((k) => cats[type].find((c) => c.key === k)!).filter(Boolean);
+    return done(withCount(type));
+  }
+  const catMatch = path.match(/^\/api\/admin\/categories\/(image|text)\/([^/]+)$/);
+  if (catMatch) {
+    const type = catMatch[1] as 'image' | 'text';
+    const key = catMatch[2];
+    const target = cats[type].find((c) => c.key === key);
+    if (!target) throw new Error('카테고리를 찾을 수 없어요.');
+    if (method === 'PATCH') {
+      const label = String(body.label ?? '').trim();
+      if (!label) throw new Error('카테고리 이름을 입력해 주세요.');
+      if (cats[type].some((c) => c.key !== key && c.label === label)) throw new Error('이미 있는 카테고리예요.');
+      target.label = label;
+      return done(target);
+    }
+    if (method === 'DELETE') {
+      if (key === 'etc') throw new Error('「기타」는 삭제할 수 없어요.');
+      cats[type] = cats[type].filter((c) => c.key !== key);
+      // 이 주제의 프롬프트는 「기타」로
+      state.prompts.forEach((p) => {
+        if ((p.type ?? 'image') === type && p.category === key) p.category = 'etc';
+      });
+      return done(null);
+    }
+  }
+
   // ── 인증 ──
   if (path === '/api/auth/login' && method === 'POST') {
     if (!body?.username || !body?.password) throw new Error('이메일과 비밀번호를 입력해주세요.');
@@ -312,15 +372,15 @@ export async function mockRequest<T>(endpoint: string, options: RequestInit = {}
   if (path === '/api/prompts' && method === 'GET') {
     const cat = q.get('category');
     const type = q.get('type');
-    let list = cat ? visible.filter((p) => p.category === cat) : visible;
+    const cats = cat ? cat.split(',') : [];
+    let list = cats.length ? visible.filter((p) => cats.includes(p.category)) : visible;
     if (type) list = list.filter((p) => (p.type ?? 'image') === type);
     return done(paginate(sortPrompts(list, q.get('sort')).map(item), page, size(16)));
   }
   if (path === '/api/prompts/popular') {
     const limit = Number(q.get('limit') ?? 10);
-    // 메인 맨 위 큰 사진용이라 이미지 프롬프트만
-    const images = visible.filter((p) => (p.type ?? 'image') === 'image');
-    return done(sortPrompts(images, 'popular').slice(0, limit).map(item));
+    // 메인 맨 위: 이미지·텍스트 합쳐서 인기순
+    return done(sortPrompts(visible, 'popular').slice(0, limit).map(item));
   }
   if (path === '/api/prompts/suggest' || path === '/api/prompts/search') {
     const kw = (q.get('q') ?? '').toLowerCase();

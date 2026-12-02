@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils';
 import PromptCard from '@/components/cards/PromptCard';
 import PromptCardSkeleton, { PromptGridSkeleton } from '@/components/skeletons/PromptCardSkeleton';
 import SlowServerNotice from '@/components/common/SlowServerNotice';
-import CategoryTabs from './CategoryTabs';
+import MultiDropdown from '@/components/ui/MultiDropdown';
 import SortMenu from './SortMenu';
-import { ALL_CATEGORY, CATEGORIES } from '@/lib/categories';
+import { useCategories } from '@/stores/categoryStore';
 
 const PAGE_SIZE = 16;
 const GRID = 'grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10';
@@ -25,7 +25,10 @@ export default function AllPromptsSection({
   kindType?: 'image' | 'text';
 }) {
   const [sort, setSort] = useState<Extract<PromptSort, 'popular' | 'latest'>>('popular');
-  const [category, setCategory] = useState(ALL_CATEGORY);
+  const topicOptions = useCategories(kindType === 'text' ? 'text' : 'image');
+  // 주제 여러 개 고르기. 비어 있으면 전체
+  const [categories, setCategories] = useState<string[]>([]);
+  const category = categories.join(',');
   const [items, setItems] = useState<PromptListItem[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -40,7 +43,7 @@ export default function AllPromptsSection({
       setLoading(true);
       setError(false);
       try {
-        const res = await promptApi.list({ sort, category, type: kindType, page: nextPage, size: PAGE_SIZE });
+        const res = await promptApi.list({ sort, category: category || undefined, type: kindType, page: nextPage, size: PAGE_SIZE });
         if (id !== requestId.current) return;
         setItems((prev) => (reset ? res.content : [...prev, ...res.content]));
         setPage(nextPage);
@@ -74,26 +77,22 @@ export default function AllPromptsSection({
 
   return (
     <section id="all-prompts" className="mx-auto max-w-[1280px] scroll-mt-16 px-4 md:px-6">
-      {/* 주제 + 정렬 */}
-      {showCategories && <h2 className="sr-only">프롬프트 목록</h2>}
-      <div
-        className={cn(
-          // 주제 칩(옆으로 밀림) + 정렬을 휴대폰에서도 한 줄로
-          'flex items-center justify-between gap-2 pb-4 lg:gap-6 lg:pb-6',
-        )}
-      >
-      {/* 홈: 주제 칩 대신 왼쪽에 제목 */}
-      {!showCategories && <h2 className="text-heading-md text-gr-100 md:text-heading-lg">전체 프롬프트</h2>}
-      {showCategories && (
-        <CategoryTabs
-          value={category}
-          onChange={setCategory}
-          options={kindType === 'text' ? CATEGORIES.filter((c) => c.key === ALL_CATEGORY) : undefined}
-        />
-      )}
-      <div className="ml-auto flex shrink-0 items-center justify-end">
-        <SortMenu value={sort} onChange={setSort} />
-      </div>
+      {/* 왼쪽 제목, 오른쪽 고르기 상자(카테고리·정렬) */}
+      <div className="flex items-center justify-between gap-3 pb-4 lg:pb-6">
+        <h2 className="truncate text-heading-md text-gr-100 md:text-heading-lg">
+          {kindType === 'image' ? '이미지 프롬프트' : kindType === 'text' ? '텍스트 프롬프트' : '전체 프롬프트'}
+        </h2>
+        <div className="flex shrink-0 items-center gap-2">
+          {showCategories && (
+            <MultiDropdown
+              label="카테고리"
+              values={categories}
+              options={topicOptions}
+              onChange={setCategories}
+            />
+          )}
+          <SortMenu value={sort} onChange={setSort} />
+        </div>
       </div>
 
       <div className="pt-2">

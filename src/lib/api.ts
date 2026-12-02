@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/stores/authStore';
 import {
+  CategoryItem,
   ApiResponse,
   AuthResponse,
   LoginRequest,
@@ -181,7 +182,7 @@ export const accountApi = {
 export const promptApi = {
   list: (params?: { page?: number; size?: number; sort?: PromptSort; category?: string; type?: 'image' | 'text' }) => {
     const query = new URLSearchParams();
-    // 주제 거르기. 'all' 이면 보내지 않는다. (백엔드에 category 파라미터 추가 필요)
+    // 주제 거르기. 여러 개는 쉼표로(pet,food). 'all' 이면 보내지 않는다. (백엔드에 category 파라미터 추가 필요)
     if (params?.category && params.category !== 'all') query.append('category', params.category);
     // 종류 거르기 (image / text). 없으면 둘 다. (백엔드에 type 파라미터 추가 필요)
     if (params?.type) query.append('type', params.type);
@@ -238,7 +239,23 @@ export const promptApi = {
     ),
 };
 
+// 주제 목록(누구나). 종류별로 순서대로 온다.
+export const categoryApi = {
+  list: (type: 'image' | 'text') => apiClient<CategoryItem[]>(`/api/categories?type=${type}`),
+};
+
 export const adminApi = {
+  // ── 주제 관리 ──
+  createCategory: (type: 'image' | 'text', label: string) =>
+    apiClient<CategoryItem>('/api/admin/categories', { method: 'POST', body: JSON.stringify({ type, label }) }),
+  updateCategory: (type: 'image' | 'text', key: string, label: string) =>
+    apiClient<CategoryItem>(`/api/admin/categories/${type}/${key}`, { method: 'PATCH', body: JSON.stringify({ label }) }),
+  deleteCategory: (type: 'image' | 'text', key: string) =>
+    apiClient<void>(`/api/admin/categories/${type}/${key}`, { method: 'DELETE' }),
+  reorderCategories: (type: 'image' | 'text', keys: string[]) =>
+    apiClient<CategoryItem[]>('/api/admin/categories/order', { method: 'PUT', body: JSON.stringify({ type, keys }) }),
+
+
   getPrompts: (page: number, size: number = 20) =>
     apiClient<PageResponse<PromptAdminItem>>(`/api/admin/prompts?page=${page}&size=${size}`),
   
