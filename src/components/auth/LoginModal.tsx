@@ -142,14 +142,6 @@ export default function LoginModal() {
 
           {errors.form && <p className="text-caption-lg-400 text-danger">{errors.form}</p>}
 
-          {!isSignup && (
-            <div className="-mt-1 flex justify-end">
-              <button type="button" className="text-caption-lg-400 text-gr-200 hover:text-gr-100">
-                비밀번호 찾기
-              </button>
-            </div>
-          )}
-
           <button
             type="submit"
             disabled={loading}
