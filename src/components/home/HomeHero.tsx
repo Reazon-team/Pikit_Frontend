@@ -1,7 +1,7 @@
 'use client';
 
 import { useOpenDetail } from '@/hooks/useOpenDetail';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Copy, Eye } from 'lucide-react';
 import { cn, decodeEntities } from '@/lib/utils';
 import { formatCount } from '@/components/cards/PromptCard';
@@ -40,82 +40,35 @@ export default function HomeHero() {
   );
 }
 
+// 넘김 움직임: 카드 틀·사진·이어진 목이 모두 같은 시간·같은 곡선으로 움직여야 자연스럽다
+const MOVE = '650ms cubic-bezier(.22,1,.36,1)';
+const GAP = 16; // 카드 사이(이어진 목 길이)
+const SIDE = { w: 96, h: 360 };
+const CENTER_H = 450;
+const PAD = 16; // 가운데 카드 안쪽 여백
+
+function useIsDesktop() {
+  const [v, setV] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(min-width: 1024px)');
+    const on = () => setV(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return v;
+}
+
 function HeroSlides({ items }: { items: PromptListItem[] | null }) {
   const openDetail = useOpenDetail();
   const [index, setIndex] = useState(0);
-  const [dir, setDir] = useState<1 | -1>(1);
   const [hover, setHover] = useState(false);
-  const total = items?.length ?? 0;
-
-  // 사진이 옆으로 날아가며 자리를 바꾸도록: 바뀌기 직전 사진 위치를 재 두고(before),
-  // 새 자리에 그려진 뒤 그 차이만큼 되돌렸다가 제자리로 미끄러지게 한다.
-  const photoEls = useRef(new Map<number, HTMLElement>());
   const touchX = useRef<number | null>(null);
-  const before = useRef<Map<number, DOMRect> | null>(null);
-  const regPhoto = (id: number) => (el: HTMLElement | null) => {
-    if (el) photoEls.current.set(id, el);
-    else photoEls.current.delete(id);
-  };
+  const total = items?.length ?? 0;
+  const desktop = useIsDesktop();
 
-  const change = useCallback(
-    (next: (i: number) => number, d: 1 | -1) => {
-      if (!total) return;
-      const rects = new Map<number, DOMRect>();
-      photoEls.current.forEach((el, id) => rects.set(id, el.getBoundingClientRect()));
-      before.current = rects;
-      setDir(d);
-      setIndex((i) => next(i));
-    },
-    [total],
-  );
-  const go = useCallback((d: number) => change((i) => (i + d + total) % total, d > 0 ? 1 : -1), [change, total]);
-  const goTo = (i: number) => i !== index && change(() => i, i > index ? 1 : -1);
+  const go = useCallback((d: number) => total && setIndex((i) => (i + d + total) % total), [total]);
 
-  useLayoutEffect(() => {
-    const prev = before.current;
-    before.current = null;
-    if (!prev || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    photoEls.current.forEach((el, id) => {
-      const from = prev.get(id);
-      const to = el.getBoundingClientRect();
-      if (!to.width) return;
-      // 휴대폰처럼 양옆 카드가 숨어 있으면(이전 자리 크기 0) 날아오지 않고 넘기는 방향에서 밀려 들어온다
-      if (!from || !from.width) {
-        el.animate(
-          [
-            { transform: `translateX(${dir * 24}%)`, opacity: 0 },
-            { transform: 'none', opacity: 1 },
-          ],
-          { duration: 500, easing: 'cubic-bezier(.22,1,.36,1)' },
-        );
-        return;
-      }
-      const dx = from.left - to.left;
-      // 반대쪽 끝에서 끝으로 넘어가는 사진(한 바퀴 돈 것)은 날아가지 않고 바깥에서 살짝 들어온다
-      if (Math.sign(dx) === -dir && Math.abs(dx) > to.width) {
-        el.animate(
-          [
-            { transform: `translateX(${dir * 40}px)`, opacity: 0 },
-            { transform: 'none', opacity: 1 },
-          ],
-          { duration: 600, easing: 'cubic-bezier(.22,1,.36,1)' },
-        );
-        return;
-      }
-      el.animate(
-        [
-          {
-            transformOrigin: 'top left',
-            transform: `translate(${dx}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
-          },
-          { transformOrigin: 'top left', transform: 'none' },
-        ],
-        { duration: 650, easing: 'cubic-bezier(.22,1,.36,1)' },
-      );
-    });
-  }, [index, dir]);
-
-  const p = items?.[index];
   // 6초마다 다음 장. 마우스를 올리면 멈춘다.
   useEffect(() => {
     if (hover || total < 2) return;
@@ -123,15 +76,7 @@ function HeroSlides({ items }: { items: PromptListItem[] | null }) {
     return () => clearTimeout(t);
   }, [hover, total, go, index]);
 
-  // 가운데 장 양옆에 보일 장(돌아가며). 3개면 양옆 1개씩, 5개 이상이면 2개씩.
-  const side = Math.min(2, Math.floor((total - 1) / 2));
-  const at = (o: number) => (items ? items[(index + o + total) % total] : undefined);
-  const offsets = [...Array.from({ length: side }, (_, k) => -(side - k)), 0, ...Array.from({ length: side }, (_, k) => k + 1)];
-
-  // 크기는 뒤판(모양)과 앞판(내용)이 똑같이 써야 겹친다
-  const SIDE_SIZE = ['h-[360px] w-[96px]', 'h-[260px] w-[72px]'];
-  const CENTER_SIZE = 'w-full max-w-[940px] lg:h-[450px]';
-  const shapeOf = (o: number) => (o === 0 ? cn(CENTER_SIZE, 'rounded-3xl') : cn(SIDE_SIZE[Math.abs(o) - 1], 'rounded-2xl'));
+  const p = items?.[index];
 
   return (
     <div
@@ -148,115 +93,13 @@ function HeroSlides({ items }: { items: PromptListItem[] | null }) {
       }}
       className="pb-2 pt-8 md:pt-14"
     >
-      <div className="relative">
-        {/* 뒤판(PC): 카드 모양 + 카드 사이를 잇는 목. 물방울 필터로 이어진 곳이 거미줄처럼 녹아 붙는다 */}
-        <svg aria-hidden width="0" height="0" className="absolute">
-          <filter id="hero-goo" colorInterpolationFilters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
-            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" />
-          </filter>
-        </svg>
-        {side > 0 && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 hidden items-center justify-center lg:flex" style={{ filter: 'url(#hero-goo)' }}>
-            {offsets.map((o, i) => (
-              <Fragment key={o}>
-                {i > 0 && <span className="h-7 w-4 shrink-0 bg-white dark:bg-bg-300" />}
-                <div className={cn('shrink-0 bg-white dark:bg-bg-300', shapeOf(o))} />
-              </Fragment>
-            ))}
-          </div>
-        )}
-
-        {/* 앞판: 실제 내용 (PC 에서는 바탕 없이 뒤판 위에 겹친다) */}
-        <div className="relative flex items-center justify-center">
-          {offsets.map((o, i) => {
-            const gap = i > 0 && <span className="hidden w-4 shrink-0 lg:block" />;
-            if (o !== 0) {
-              const it = at(o);
-              if (!it) return null;
-              return (
-                <Fragment key={o}>
-                  {gap}
-                  <button
-                    type="button"
-                    onClick={() => go(o)}
-                    aria-label={`${it.title} 보기`}
-                    className={cn(
-                      'hidden shrink-0 p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary lg:block',
-                      shapeOf(o),
-                    )}
-                  >
-                    <span key={it.id} ref={regPhoto(it.id)} className="relative block h-full w-full overflow-hidden rounded-xl opacity-80 transition-opacity hover:opacity-100">
-                      <img src={it.afterImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                    </span>
-                  </button>
-                </Fragment>
-              );
-            }
-            return (
-              <Fragment key={0}>
-                {gap}
-                {/* 가운데 큰 카드: 왼쪽 글, 오른쪽 사진 */}
-                <button
-                  type="button"
-                  onClick={() => p && openDetail(p.id)}
-                  aria-label={p ? `${p.title} 자세히 보기` : '불러오는 중'}
-                  className={cn(
-                    'group grid shrink gap-4 border border-line-100 bg-white p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-bg-300 md:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] md:p-4',
-                    shapeOf(0),
-                    side > 0 && 'lg:border-transparent lg:bg-transparent lg:dark:bg-transparent',
-                  )}
-                >
-                  <div className="relative order-2 aspect-[4/3] w-full md:order-none md:col-start-2 md:row-start-1 lg:aspect-auto lg:h-full">
-                    {p ? (
-                      <span key={p.id} ref={regPhoto(p.id)} className="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-bg-300">
-                        <img src={p.afterImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                      </span>
-                    ) : (
-                      <div className="skeleton absolute inset-0 rounded-2xl" />
-                    )}
-                  </div>
-
-                  <div
-                    key={`t-${index}`}
-                    className="order-1 flex flex-col px-1 pt-1 md:order-none md:col-start-1 md:row-start-1 md:px-3 md:py-3"
-                    style={{ animation: `${dir > 0 ? 'hero-text-next' : 'hero-text-prev'} .6s cubic-bezier(.22,1,.36,1) both` }}
-                  >
-                    {p ? (
-                      <>
-                        <p className="flex items-center gap-1 text-caption-lg-500 font-semibold text-primary">
-                          <FlameIcon size={20} className="-my-0.5" />
-                          요즘 인기 {index + 1}위
-                        </p>
-                        <h2 className="mt-2 break-keep text-heading-lg text-gr-100 md:text-heading-xl">{p.title}</h2>
-                        <div className="mt-4 flex flex-col gap-4 md:mt-auto">
-                          {p.description && (
-                            <p className="line-clamp-3 break-keep text-body-400 leading-[1.6] text-gr-200">{decodeEntities(p.description)}</p>
-                          )}
-                          <div className="flex items-center gap-4 text-caption-lg-500 tabular-nums text-gr-300">
-                            {p.viewCount !== undefined && (
-                              <span className="flex items-center gap-1.5" title="확인한 사람">
-                                <Eye size={16} aria-hidden />
-                                {formatCount(p.viewCount)}명
-                              </span>
-                            )}
-                            <span className="flex items-center gap-1.5" title="복사한 사람">
-                              <Copy size={15} aria-hidden />
-                              {formatCount(p.copyCount)}명
-                            </span>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="h-20" />
-                    )}
-                  </div>
-                </button>
-              </Fragment>
-            );
-          })}
-        </div>
-      </div>
+      {!items ? (
+        <div className="skeleton h-[420px] rounded-3xl lg:h-[450px]" />
+      ) : desktop ? (
+        <DesktopTrack items={items} index={index} onGo={go} onOpen={openDetail} />
+      ) : (
+        <MobileTrack items={items} index={index} onOpen={openDetail} />
+      )}
 
       {/* 아래 가운데: 지금 장은 길고 주황, 나머지는 짧은 회색 막대 */}
       {total > 1 && (
@@ -267,7 +110,7 @@ function HeroSlides({ items }: { items: PromptListItem[] | null }) {
               type="button"
               aria-label={`${i + 1}번째 보기`}
               aria-current={i === index ? 'true' : undefined}
-              onClick={() => goTo(i)}
+              onClick={() => setIndex(i)}
               className="flex h-6 items-center"
             >
               <span
@@ -280,6 +123,215 @@ function HeroSlides({ items }: { items: PromptListItem[] | null }) {
           ))}
         </div>
       )}
+      {p && <span className="sr-only" aria-live="polite">{`요즘 인기 ${index + 1}위 ${p.title}`}</span>}
+    </div>
+  );
+}
+
+// 가운데 카드 안 글(순위·제목·미리보기·숫자)
+function HeroText({ p, rank }: { p: PromptListItem; rank: number }) {
+  return (
+    <>
+      <p className="flex items-center gap-1 text-caption-lg-500 font-semibold text-primary">
+        <FlameIcon size={20} className="-my-0.5" />
+        요즘 인기 {rank}위
+      </p>
+      <h2 className="mt-2 break-keep text-heading-lg text-gr-100 md:text-heading-xl">{p.title}</h2>
+      <div className="mt-4 flex flex-col gap-4 md:mt-auto">
+        {p.description && <p className="line-clamp-3 break-keep text-body-400 leading-[1.6] text-gr-200">{decodeEntities(p.description)}</p>}
+        <div className="flex items-center gap-4 text-caption-lg-500 tabular-nums text-gr-300">
+          {p.viewCount !== undefined && (
+            <span className="flex items-center gap-1.5" title="확인한 사람">
+              <Eye size={16} aria-hidden />
+              {formatCount(p.viewCount)}명
+            </span>
+          )}
+          <span className="flex items-center gap-1.5" title="복사한 사람">
+            <Copy size={15} aria-hidden />
+            {formatCount(p.copyCount)}명
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// PC: 카드마다 자리(가운데 / 왼쪽 / 오른쪽)를 계산해 위치·크기를 바꾸면, 카드 전체가 미끄러지며 커지고 작아진다.
+// 뒤판(물방울 필터)은 같은 자리에 같은 움직임으로 카드 모양만 그려서, 카드 사이 목이 늘었다 붙었다 한다.
+function DesktopTrack({
+  items,
+  index,
+  onGo,
+  onOpen,
+}: {
+  items: PromptListItem[];
+  index: number;
+  onGo: (d: number) => void;
+  onOpen: (id: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const total = items.length;
+  const hasSides = total >= 3;
+  const centerW = Math.min(940, Math.max(0, width - (hasSides ? 2 * (SIDE.w + GAP) : 0)));
+  const centerL = (width - centerW) / 2;
+  const textW = (centerW - PAD * 3) / 2.65;
+
+  // 각 장의 자리: 0 가운데, -1 왼쪽, 1 오른쪽 (3개 기준. 2개면 0·1, 1개면 0)
+  const offsetOf = (i: number) => {
+    const o = (i - index + total) % total;
+    return hasSides && o === total - 1 ? -1 : o;
+  };
+  // 왼쪽 끝 → 오른쪽 끝처럼 반대편으로 건너뛰는 장은 미끄러지지 않고 새로 나타나게(번호를 올려 다시 그린다)
+  // (이전 자리를 기억해 두고 index 가 바뀔 때 한 번만 계산 — React 의 "이전 값으로 상태 고치기" 방식)
+  const [track, setTrack] = useState<{ index: number; off: Record<number, number>; gen: Record<number, number> }>({
+    index: -1,
+    off: {},
+    gen: {},
+  });
+  if (track.index !== index) {
+    const off: Record<number, number> = {};
+    const gen = { ...track.gen };
+    items.forEach((it, i) => {
+      const prev = track.off[it.id];
+      const now = offsetOf(i);
+      if (prev !== undefined && Math.abs(now - prev) > 1) gen[it.id] = (gen[it.id] ?? 0) + 1;
+      off[it.id] = now;
+    });
+    setTrack({ index, off, gen });
+  }
+
+  const boxOf = (o: number) =>
+    o === 0
+      ? { left: centerL, top: 0, width: centerW, height: CENTER_H, radius: 24 }
+      : o < 0
+        ? { left: centerL - GAP - SIDE.w, top: (CENTER_H - SIDE.h) / 2, width: SIDE.w, height: SIDE.h, radius: 16 }
+        : { left: centerL + centerW + GAP, top: (CENTER_H - SIDE.h) / 2, width: SIDE.w, height: SIDE.h, radius: 16 };
+  const photoOf = (o: number, b: ReturnType<typeof boxOf>) =>
+    o === 0
+      ? { left: PAD * 2 + textW, top: PAD, width: b.width - PAD * 3 - textW, height: b.height - PAD * 2, radius: 16 }
+      : { left: 6, top: 6, width: b.width - 12, height: b.height - 12, radius: 12 };
+
+  const moving = (extra?: string): CSSProperties => ({
+    transition: `left ${MOVE}, top ${MOVE}, width ${MOVE}, height ${MOVE}, border-radius ${MOVE}${extra ? `, ${extra}` : ''}`,
+  });
+
+  const cards = items.map((it, i) => {
+    const o = offsetOf(i);
+    const b = boxOf(o);
+    return { it, i, o, b, ph: photoOf(o, b), key: `${it.id}-${track.gen[it.id] ?? 0}` };
+  });
+
+  return (
+    <div ref={ref} className="relative" style={{ height: CENTER_H }}>
+      {width > 0 && (
+        <>
+          <svg aria-hidden width="0" height="0" className="absolute">
+            <filter id="hero-goo" colorInterpolationFilters="sRGB">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+              <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" />
+            </filter>
+          </svg>
+
+          {/* 뒤판: 카드 모양 + 가운데 카드 양옆 목 */}
+          {hasSides && (
+            <div aria-hidden className="pointer-events-none absolute inset-0" style={{ filter: 'url(#hero-goo)' }}>
+              {[centerL - GAP, centerL + centerW].map((x) => (
+                <span key={x} className="absolute h-7 bg-white dark:bg-bg-300" style={{ left: x, width: GAP, top: CENTER_H / 2 - 14 }} />
+              ))}
+              {cards.map(({ key, b }) => (
+                <div
+                  key={key}
+                  className="absolute animate-[fade-in_.5s_ease-out] bg-white dark:bg-bg-300"
+                  style={{ left: b.left, top: b.top, width: b.width, height: b.height, borderRadius: b.radius, ...moving() }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* 앞판: 실제 내용 */}
+          {cards.map(({ it, i, o, b, ph, key }) => {
+            const center = o === 0;
+            return (
+              <div
+                key={key}
+                className={cn(
+                  'absolute animate-[fade-in_.5s_ease-out] overflow-hidden',
+                  center ? 'z-10' : 'z-0',
+                  !hasSides && 'border border-line-100 bg-white dark:bg-bg-300',
+                )}
+                style={{ left: b.left, top: b.top, width: b.width, height: b.height, borderRadius: b.radius, ...moving() }}
+              >
+                <button
+                  type="button"
+                  onClick={() => (center ? onOpen(it.id) : onGo(o))}
+                  aria-label={center ? `${it.title} 자세히 보기` : `${it.title} 보기`}
+                  className="absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                />
+                {/* 글: 가운데일 때만 보인다. 너비는 고정이라 움직이는 동안 줄바꿈이 흔들리지 않는다 */}
+                <div
+                  className="pointer-events-none absolute flex flex-col px-3 py-3"
+                  style={{
+                    left: PAD,
+                    top: PAD,
+                    width: textW,
+                    height: CENTER_H - PAD * 2,
+                    opacity: center ? 1 : 0,
+                    transform: center ? 'none' : `translateX(${o * 24}px)`,
+                    transition: `opacity ${center ? '450ms 200ms' : '200ms'} ease-out, transform ${MOVE}`,
+                  }}
+                >
+                  <HeroText p={it} rank={i + 1} />
+                </div>
+                {/* 사진: 카드와 같은 움직임으로 자리·크기가 바뀐다 */}
+                <div
+                  className={cn('pointer-events-none absolute overflow-hidden bg-bg-300', !center && 'opacity-80')}
+                  style={{ left: ph.left, top: ph.top, width: ph.width, height: ph.height, borderRadius: ph.radius, ...moving(`opacity ${MOVE}`) }}
+                >
+                  <img src={it.afterImageUrl} alt="" className="h-full w-full object-cover" />
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}
+
+// 휴대폰·좁은 화면: 카드를 한 줄로 늘어놓고 줄 전체를 옆으로 밀어 넘긴다
+function MobileTrack({ items, index, onOpen }: { items: PromptListItem[]; index: number; onOpen: (id: number) => void }) {
+  return (
+    <div className="overflow-hidden rounded-3xl">
+      <div className="flex" style={{ transform: `translateX(-${index * 100}%)`, transition: `transform ${MOVE}` }}>
+        {items.map((it, i) => (
+          <div key={it.id} className="w-full shrink-0 px-px" aria-hidden={i !== index}>
+            <button
+              type="button"
+              tabIndex={i === index ? 0 : -1}
+              onClick={() => onOpen(it.id)}
+              aria-label={`${it.title} 자세히 보기`}
+              className="grid w-full gap-4 rounded-3xl border border-line-100 bg-white p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-bg-300 md:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] md:p-4"
+            >
+              <div className="relative order-2 aspect-[4/3] w-full overflow-hidden rounded-2xl bg-bg-300 md:order-none md:col-start-2 md:row-start-1">
+                <img src={it.afterImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              </div>
+              <div className="order-1 flex flex-col px-1 pt-1 md:order-none md:col-start-1 md:row-start-1 md:px-3 md:py-3">
+                <HeroText p={it} rank={i + 1} />
+              </div>
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
