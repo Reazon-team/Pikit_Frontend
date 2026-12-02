@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <strong>AI 이미지 프롬프트 아카이브 · 프론트엔드</strong><br/>
-  쉽게 찾고, 바로 복사하는 이미지 프롬프트 모음
+  <strong>AI 프롬프트 아카이브 · 프론트엔드</strong><br/>
+  쉽게 찾고, 바로 복사하는 이미지·텍스트 프롬프트 모음
 </p>
 
 <p align="center">
@@ -23,8 +23,7 @@
 
 <br/>
 
-<!-- 스크린샷: public/screenshots/home.png 로 저장 후 아래 경로 사용 -->
-<img src="./public/screenshots/home.png" alt="Pikit 홈화면" width="900"/>
+<img src="./public/screenshots/home.png" alt="Pikit 메인 (어두운 화면)" width="900"/>
 
 </div>
 
@@ -32,32 +31,60 @@
 
 ## 📖 소개
 
-**Pikit**은 인기 있는 AI 이미지 프롬프트를 모아 **누구나 쉽게 보고 복사**할 수 있는 아카이브 플랫폼입니다.
+**Pikit**은 인기 있는 AI 프롬프트를 모아 **누구나 쉽게 보고 복사**할 수 있는 아카이브입니다.
 
-크리에이터가 직접 만든 프롬프트와 결과 이미지를 한 곳에 모아두고, **Before/After 슬라이더**로 원본과 AI 변환 결과를 비교할 수 있습니다.
+- **이미지 프롬프트** — 원본과 AI 변환 결과를 **Before/After 슬라이더**로 비교
+- **텍스트 프롬프트** — 운세·타로처럼 글로 답을 받는 프롬프트를 썸네일과 함께 모음
 
 <br/>
 
 ## ✨ 주요 기능
 
-### 🎯 사용자 기능
-- 🖼️ **프롬프트 갤러리** — 인기 캐러셀 + 전체 그리드 + 페이지네이션
-- 🔀 **Before/After 슬라이더** — 원본과 AI 변환 결과 인터랙티브 비교
-- 📋 **원클릭 프롬프트 복사** — 카드 hover 시 즉시 복사 버튼
-- 🔐 **인증 시스템** — JWT 기반 회원가입/로그인, "로그인 유지" 옵션
-- ❤️ **좋아요·북마크** — 마음에 드는 프롬프트 저장
-- 📊 **정렬** — 최신순 / 인기순 (복사 횟수 기준)
+### 🎯 사용자
+- 🔥 **요즘 인기** — 메인 맨 위에서 인기 프롬프트 3개(이미지·텍스트)를 넘겨 보기. 양옆 카드가 이어진 캐러셀, 휴대폰은 밀어서 넘기기
+- 🖼️ **이미지 / 텍스트 목록** — 카테고리 **여러 개 골라 거르기** + 인기순·최신순 정렬
+- 🔀 **Before/After 슬라이더** — 상세 창에서 원본과 결과 비교
+- 📋 **원클릭 복사 · 북마크** — 카드 위 동그란 버튼으로 바로
+- 🔍 **통합 검색** — `/` 또는 `⌘K`
+- 🌗 **밝은 / 어두운 화면** — 헤더 버튼으로 전환, 브라우저에 기억 (기본은 어두운 화면)
+- 🔐 **회원** — JWT 로그인·회원가입, 닉네임·비밀번호 변경, 탈퇴
 
-### 🛠 관리자 기능 (`/admin/prompts`)
-- 프롬프트 등록·수정·삭제
-- **이미지 직접 업로드** (Cloudflare R2 연동, 최대 10MB)
-- 노출 여부(가시성) 토글
-- 페이지네이션된 관리 테이블
+### 🛠 관리자 (`/admin/prompts`)
+- **프롬프트 탭** — 등록·수정·삭제, 노출 켜기/끄기, 표 머리글 눌러 정렬(제목·종류·복사 수·노출·등록일)
+- **종류 선택** — 이미지(전·후 이미지) / 텍스트(썸네일 1장)
+- **카테고리 탭** — 이미지·텍스트 카테고리 각각 등록·이름 변경·순서 변경·삭제 (「기타」는 기본, 삭제한 카테고리의 프롬프트는 「기타」로)
+- **이미지 업로드** — Cloudflare R2, 한 장 최대 2.5MB
 
-### 🎨 디자인 시스템
-- **라이트 테마** + **오렌지 포인트 컬러 `#FF6803`**
-- **Pretendard** 단일 폰트로 깔끔한 한글 타이포그래피
-- **반응형 레이아웃** (모바일 2열 → 태블릿 3열 → 데스크탑 4열 그리드)
+<br/>
+
+## 🖼️ 스크린샷
+
+<table>
+  <tr>
+    <td align="center"><strong>메인 · 밝은 화면</strong></td>
+    <td align="center"><strong>프롬프트 상세 (Before/After)</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./public/screenshots/home-light.png" alt="메인 밝은 화면" width="440"/></td>
+    <td><img src="./public/screenshots/detail.png" alt="상세 창" width="440"/></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>이미지 프롬프트 목록</strong></td>
+    <td align="center"><strong>관리 · 프롬프트</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./public/screenshots/list.png" alt="이미지 목록" width="440"/></td>
+    <td><img src="./public/screenshots/admin.png" alt="관리 프롬프트" width="440"/></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>관리 · 카테고리</strong></td>
+    <td align="center"><strong>휴대폰</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./public/screenshots/admin-category.png" alt="관리 카테고리" width="440"/></td>
+    <td align="center"><img src="./public/screenshots/mobile.png" alt="휴대폰 메인" width="220"/></td>
+  </tr>
+</table>
 
 <br/>
 
@@ -67,28 +94,11 @@
 |---|---|
 | **Framework** | Next.js 16.2.5 (App Router, Static Export) |
 | **Language** | TypeScript |
-| **Styling** | Tailwind CSS v4 |
-| **State** | Zustand (Persist + 커스텀 Storage Adapter) |
+| **Styling** | Tailwind CSS v4 (`@theme` 토큰 + 밝은/어두운 화면) |
+| **State** | Zustand |
 | **HTTP** | Fetch API + 자동 토큰 갱신 클라이언트 |
 | **Icons** | Lucide React |
-| **Deploy** | Cloudflare Pages (무료, 자동 배포) |
-
-<br/>
-
-## 🖼️ 스크린샷
-
-<!-- 스크린샷 추가 가이드:
-     아래 4개 자리에 캡처한 PNG를 ./public/screenshots/ 에 저장하고 경로 맞추기.
-     이미지 가로 폭은 900px 정도 추천. -->
-
-<table>
-  <tr>
-    <td align="center"><strong>상세 페이지 (Before/After)</strong></td>
-  </tr>
-  <tr>
-    <td><img src="./public/screenshots/detail.png" alt="상세 페이지" width="450"/></td>
-  </tr>
-</table>
+| **Deploy** | Cloudflare Pages |
 
 <br/>
 
@@ -96,24 +106,22 @@
 
 ```text
 Pikit_Frontend/
+├── DESIGN_SYSTEM.md            # 디자인 시스템 (색·글자·크기·부품·배치 규칙)
 ├── src/
-│   ├── app/                    # Next.js App Router (페이지)
-│   │   ├── page.tsx            # 홈 (인기 캐러셀 + 그리드)
-│   │   ├── prompts/detail/     # 프롬프트 상세 (?id= 쿼리)
-│   │   ├── admin/prompts/      # 관리자 페이지
-│   │   ├── login/, signup/, qa/
-│   ├── components/             # UI 컴포넌트
-│   │   ├── cards/PromptCard.tsx
-│   │   ├── admin/PromptFormModal.tsx
-│   │   └── ... (Header, Footer, Slider 등)
-│   ├── store/                  # Zustand 스토어 (authStore 등)
-│   ├── lib/                    # API 클라이언트, 유틸
-│   └── types/                  # 공통 타입
-├── public/
-│   ├── screenshots/            # README 스크린샷
-│   └── _redirects              # Cloudflare SPA 폴백
-├── next.config.ts              # output: 'export'
-└── package.json
+│   ├── app/                    # 페이지
+│   │   ├── page.tsx            # 메인 (요즘 인기 + 목록)
+│   │   ├── prompts/detail/     # 상세 페이지 (?id=, 공유 링크용)
+│   │   ├── admin/prompts/      # 관리 (프롬프트 / 카테고리 탭)
+│   │   ├── bookmarks/, settings/
+│   ├── components/
+│   │   ├── ui/                 # 공통 부품 (Button, IconButton, Chip, Badge, Dropdown …)
+│   │   ├── home/               # HomeHero, AllPromptsSection, SortMenu
+│   │   ├── cards/, prompt/, search/, admin/, layout/, common/
+│   ├── stores/                 # Zustand (auth, ui, category, toast)
+│   ├── lib/                    # API 클라이언트, 가짜 데이터(mock), 유틸
+│   └── types/
+├── public/screenshots/         # README 스크린샷
+└── next.config.ts              # output: 'export'
 ```
 
 <br/>
@@ -127,25 +135,32 @@ Pikit_Frontend/
 ### 설치 및 실행
 
 ```bash
-# 1. 클론
 git clone https://github.com/Reazon-team/Pikit_Frontend.git
 cd Pikit_Frontend
-
-# 2. 의존성
 npm install
 
-# 3. 환경변수
+# 백엔드에 붙여서 실행
 echo "NEXT_PUBLIC_API_URL=http://localhost:8080" > .env.local
 
-# 4. 개발 서버
 npm run dev
 ```
 
-### 사용 가능한 스크립트
+### 서버 없이 화면만 보기 (가짜 데이터)
 
 ```bash
-npm run dev       # 개발 서버 (Turbopack)
-npm run build     # 정적 빌드 → out/ 디렉토리 생성
+# .env.local
+NEXT_PUBLIC_USE_MOCK=true
+NEXT_PUBLIC_MOCK_SEED=real   # (선택) 실제 사이트 프롬프트 사본으로
+```
+
+- 이메일이 `admin`으로 시작하면 관리자로 로그인됩니다. 비밀번호는 아무거나.
+- 데이터는 탭을 닫기 전까지 브라우저(sessionStorage)에만 남습니다.
+
+### 스크립트
+
+```bash
+npm run dev       # 개발 서버
+npm run build     # 정적 빌드 → out/
 npm run start     # 빌드 결과 서빙
 npm run lint      # ESLint
 ```
@@ -154,7 +169,7 @@ npm run lint      # ESLint
 
 ## 🌐 배포
 
-`main` 브랜치 푸시 시 **Cloudflare Pages**가 자동 빌드·배포.
+`main` 브랜치 푸시 시 **Cloudflare Pages**가 자동 빌드·배포합니다.
 
 | 항목 | 값 |
 |---|---|
@@ -163,22 +178,27 @@ npm run lint      # ESLint
 | Framework preset | `Next.js (Static HTML Export)` |
 | Environment | `NEXT_PUBLIC_API_URL` (백엔드 URL) |
 
-상세 페이지는 **쿼리 파라미터 방식** (`/prompts/detail?id=`)을 사용해 Static Export 환경에서도 빌드 후 새로 등록된 프롬프트까지 즉시 접근 가능합니다.
+상세 페이지는 **쿼리 파라미터 방식**(`/prompts/detail?id=`)이라 정적 빌드 뒤에 새로 등록된 프롬프트도 바로 열립니다.
 
 <br/>
 
 ## 🎨 디자인 시스템
 
-| 토큰 | 값 |
-|---|---|
-| Primary | `#FF6803` (오렌지) |
-| Primary Light | `#FFC89A` |
-| Background | `#FFFFFF` / `#F8F8F8` |
-| Line | `#E9E9E9` |
-| Text Primary | `#171717` |
-| Text Gray | `#8B8B8B` |
-| Danger | `#E53A36` |
-| Font | Pretendard (CDN) |
+자세한 규칙은 [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md)에 있습니다. 화면을 고칠 때는 이 규칙과 `src/components/ui/` 부품만 씁니다.
+
+| 토큰 | 밝은 화면 | 어두운 화면 |
+|---|---|---|
+| Primary | `#FF6B03` | `#FF6B03` |
+| Background | `#FFFFFF` | `#121212` |
+| Surface | `#F9F9F9` | `#1A1A1A` |
+| Line | `#EBEBEB` | `#2C2C2C` |
+| Text | `#111111` | `#F3F3F3` |
+| Danger | `#E53A36` | `#E53A36` |
+| Font | Pretendard | Pretendard |
+
+- **납작하게** — 그림자 대신 얇은 테두리
+- **주황은 아껴서** — 화면에서 가장 중요한 동작 하나와 "지금 고른 것"에만
+- **둥글기** — 고르는 것(칩·드롭박스·아이콘 버튼)은 완전히 둥글게, 하는 것(버튼·입력창)은 8px
 
 <br/>
 

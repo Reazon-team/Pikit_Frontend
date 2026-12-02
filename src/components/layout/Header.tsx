@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Search, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { authApi } from '@/lib/api';
@@ -203,15 +203,17 @@ export function AccountMenu({ nickname, isAdmin, onBrand }: { nickname: string; 
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          'flex h-9 max-w-[180px] items-center gap-1 rounded-md pl-3 pr-2 text-caption-lg-500 transition-colors',
+          'flex h-9 max-w-[180px] items-center justify-center gap-1 rounded-full w-9 sm:w-auto sm:rounded-md sm:pl-3 sm:pr-2 text-caption-lg-500 transition-colors',
           'text-gr-100',
           onBrand ? 'hover:bg-black/5 dark:hover:bg-white/10' : 'hover:bg-bg-300',
           open && (onBrand ? 'bg-black/5 dark:bg-white/10' : 'bg-bg-300'),
         )}
       >
-        <span className="truncate">{nickname}</span>
-        <span className="shrink-0 font-normal">님</span>
-        <ChevronDown size={16} className={cn('shrink-0', 'text-gr-200', 'transition-transform', open && 'rotate-180')} />
+        {/* 휴대폰은 자리가 좁아 사람 아이콘만, 큰 화면은 「닉네임 님 ⌄」 */}
+        <UserRound size={20} className="sm:hidden" aria-label={`${nickname} 님 메뉴`} />
+        <span className="hidden truncate sm:inline">{nickname}</span>
+        <span className="hidden shrink-0 font-normal sm:inline">님</span>
+        <ChevronDown size={16} className={cn('hidden shrink-0 text-gr-200 transition-transform sm:block', open && 'rotate-180')} />
       </button>
 
       {open && (
