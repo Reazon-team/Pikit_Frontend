@@ -79,12 +79,21 @@ export default function Modal({
           className,
         )}
       >
+        {/* 휴대폰 아래에서 올라오는 창: X 없이 맨 위 손잡이만. 닫기는 창 바깥(위쪽 어두운 곳) 누르기 */}
+        {sheetOnMobile && (
+          <div aria-hidden className="sticky top-0 z-20 flex h-5 items-start justify-center bg-bg-100 pt-2 md:hidden">
+            <span className="h-1 w-10 rounded-full bg-gr-400" />
+          </div>
+        )}
         {showClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-gr-200 shadow-[0_1px_4px_rgba(0,0,0,.08)] backdrop-blur transition-colors hover:bg-bg-300 hover:text-gr-100"
+            className={cn(
+              'absolute right-3 top-3 z-10 h-9 w-9 items-center justify-center text-gr-200 transition-colors hover:text-gr-100',
+              sheetOnMobile ? 'hidden md:flex' : 'flex',
+            )}
           >
             <X size={20} />
           </button>

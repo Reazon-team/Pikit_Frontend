@@ -49,7 +49,7 @@ function SearchContent() {
       ) : items.length === 0 ? (
         <EmptyState title={`“${q}”에 대한 결과가 없어요`} description="다른 단어로 찾아보세요." />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10">
           {items.map((p) => (
             <PromptCard key={p.id} prompt={p} />
           ))}

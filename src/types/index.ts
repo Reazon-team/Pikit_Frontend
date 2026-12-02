@@ -24,6 +24,9 @@ export interface AuthorInfo {
   nickname: string;
 }
 
+/** 프롬프트 종류: 이미지(사진 변환) / 텍스트(글로 답을 받는 것, 예: 운세). 백엔드 추가 필요 */
+export type PromptType = 'image' | 'text';
+
 export interface PromptListItem {
   id: number;
   title: string;
@@ -36,6 +39,8 @@ export interface PromptListItem {
   bookmarkCount: number;
   /** 본 사람 수. 목록 응답에도 넣어 달라고 백엔드에 요청 필요 */
   viewCount?: number;
+  /** 종류. 없으면 image 로 본다 */
+  type?: PromptType;
   author: AuthorInfo;
   createdAt: string;
   isLiked: boolean;
@@ -81,6 +86,8 @@ export interface PromptAdminItem {
   createdAt: string;
   /** 주제 (src/lib/categories.ts 의 key). 백엔드 추가 필요 */
   category?: string;
+  /** 종류. 없으면 image */
+  type?: PromptType;
 }
 
 export interface SignupRequest {

@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import { promptApi } from '@/lib/api';
+import { decodeEntities } from '@/lib/utils';
 import { CHATGPT_URL } from '@/lib/config';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
@@ -33,7 +34,7 @@ export function usePromptActions() {
   const copy = useCallback(
     async (id: number, promptText?: string): Promise<boolean> => {
       try {
-        const text = promptText ?? promptApi.detail(id).then((d) => d.promptText || d.description || '');
+        const text = promptText ?? promptApi.detail(id).then((d) => decodeEntities(d.promptText || d.description || ''));
         await writeClipboard(text);
       } catch {
         showToast('복사하지 못했어요. 다시 시도해 주세요.', 'error');

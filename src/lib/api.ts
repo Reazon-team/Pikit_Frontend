@@ -179,10 +179,12 @@ export const accountApi = {
 };
 
 export const promptApi = {
-  list: (params?: { page?: number; size?: number; sort?: PromptSort; category?: string }) => {
+  list: (params?: { page?: number; size?: number; sort?: PromptSort; category?: string; type?: 'image' | 'text' }) => {
     const query = new URLSearchParams();
     // 주제 거르기. 'all' 이면 보내지 않는다. (백엔드에 category 파라미터 추가 필요)
     if (params?.category && params.category !== 'all') query.append('category', params.category);
+    // 종류 거르기 (image / text). 없으면 둘 다. (백엔드에 type 파라미터 추가 필요)
+    if (params?.type) query.append('type', params.type);
     if (params?.page !== undefined) query.append('page', String(params.page));
     if (params?.size !== undefined) query.append('size', String(params.size));
     if (params?.sort) query.append('sort', params.sort);

@@ -43,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className="h-full">
+    <html lang="ko" className="h-full" data-theme="dark">
       <head>
         {/* Google tag (gtag.js) */}
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-RWVV2ST96Z"></script>
@@ -66,7 +66,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen flex flex-col font-sans antialiased">
         <Header />
-        <main className="flex-1">{children}</main>
+        <main className="flex flex-1 flex-col [&>*]:w-full">{children}</main>
         <Footer />
         <SearchOverlay />
         <PromptDetailModal />

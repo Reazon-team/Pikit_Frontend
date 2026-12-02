@@ -9,14 +9,17 @@ import { useUIStore } from '@/stores/uiStore';
 import { authApi } from '@/lib/api';
 import { FEATURE_QA } from '@/lib/config';
 import { cn } from '@/lib/utils';
+import Button from '@/components/ui/Button';
 
 // 헤더 (기획서 6.1·6.2)
-// 왼쪽: 로고 + (관리자) 프롬프트 관리 / 가운데(PC): 넓은 검색 / 오른쪽: 🔍(휴대폰) + [로그인] 또는 [닉네임 님 ⌄]
+// 왼쪽: 로고 + (관리자) 관리 / 가운데(PC): 넓은 검색 / 오른쪽: 🔍(휴대폰) + [로그인] 또는 [닉네임 님 ⌄]
 // "프롬프트" 메뉴는 로고와 겹쳐서 뺐다. 질문해요는 FEATURE_QA 가 켜질 때만 보인다.
 const Header = () => {
   const { isAuthenticated, isAdmin, user } = useAuthStore();
   const openLoginModal = useUIStore((s) => s.openLoginModal);
   const openSearch = useUIStore((s) => s.openSearch);
+  const promptKind = useUIStore((s) => s.promptKind);
+  const setPromptKind = useUIStore((s) => s.setPromptKind);
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
@@ -24,7 +27,9 @@ const Header = () => {
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 4);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -46,58 +51,77 @@ const Header = () => {
 
   const navItems = [
     ...(FEATURE_QA ? [{ label: '질문해요', href: '/qa' }] : []),
-    ...(mounted && isAuthenticated && isAdmin ? [{ label: '프롬프트 관리', href: '/admin/prompts' }] : []),
+    ...(mounted && isAuthenticated && isAdmin ? [{ label: '관리', href: '/admin/prompts' }] : []),
   ];
+
+  // 메인 맨 위(주황 띠가 있을 때)에서는 헤더도 주황 바탕. 스크롤하면 흰 띠로 바뀐다.
+  const onBrand = pathname === '/' && promptKind === 'home' && !scrolled;
 
   return (
     // 스크롤하면 화면에 붙은 막대 → 양옆·위에 여백이 생긴 둥근 띠로 떠 있게.
     // 전체 높이는 64px 로 그대로라 아래 내용이 튀지 않는다. (위 여백 8px + 띠 56px)
     <header
       className={cn(
-        'sticky top-0 z-50 w-full transition-[padding,background-color] duration-300 ease-out',
-        scrolled ? 'bg-transparent px-2 pt-2 md:px-4' : 'border-b border-line-100 bg-bg-100',
+        'top-0 z-50 w-full transition-[padding,background-color,transform,opacity] duration-300 ease-out',
+        'sticky',
+        scrolled
+          ? 'bg-transparent px-2 pt-2 md:px-4'
+          : onBrand
+            ? 'bg-primary-tint'
+            : 'bg-bg-100',
       )}
     >
       <div
         className={cn(
           'mx-auto flex max-w-[1280px] items-center gap-4 border px-4 transition-all duration-300 ease-out md:gap-8 md:px-6',
           scrolled
-            ? 'h-14 max-w-[1232px] rounded-2xl border-white/60 bg-bg-100/75 shadow-[0_8px_30px_rgba(0,0,0,.08)] backdrop-blur-xl md:px-5'
+            ? 'h-14 max-w-[1232px] rounded-2xl border-white/60 bg-bg-100/75 dark:border-white/10 shadow-[0_8px_30px_rgba(0,0,0,.08)] backdrop-blur-xl md:px-5'
             : 'h-16 rounded-none border-transparent bg-transparent shadow-none',
         )}
       >
         {/* 왼쪽 */}
-        <div className="flex shrink-0 items-center gap-7">
-          <Link href="/" aria-label="Pikit 홈" className="flex items-center">
-            <img src="/logo.png" alt="Pikit" className="h-[22px] w-auto" />
+        <div className="flex shrink-0 items-center gap-3 md:gap-5">
+          <Link href="/" aria-label="Pikit 홈" onClick={() => setPromptKind('home')} className="flex items-center">
+            <img src="/logo.png" alt="Pikit" className="h-[22px] w-auto dark:hidden" />
+            <img src="/logo-on-dark.png" alt="" aria-hidden className="hidden h-[22px] w-auto dark:block" />
           </Link>
-          {navItems.length > 0 && (
-            <nav className="hidden items-center gap-6 md:flex">
-              {navItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'text-body-500 transition-colors hover:text-gr-100',
-                    pathname.startsWith(item.href) ? 'font-semibold text-gr-100' : 'text-gr-200',
-                  )}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          )}
+          {/* 이미지 / 텍스트 (+ 관리자: 관리) — 모두 같은 버튼 모양·간격. 스크롤해도 항상 보인다 */}
+          <div className="flex items-center gap-1 md:gap-2">
+            <KindMenu onBrand={onBrand} />
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'hidden h-9 items-center rounded-full px-2.5 text-body-500 transition-colors hover:text-gr-100 md:flex md:px-3',
+                  pathname.startsWith(item.href) ? 'font-semibold text-gr-100' : 'text-gr-300',
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
 
         {/* 가운데: PC 검색 (누르면 통합 검색이 열린다) */}
         <button
           type="button"
           onClick={openSearch}
-          className="group mx-auto hidden h-10 w-full max-w-[560px] items-center gap-2.5 rounded-lg border border-line-100 bg-bg-100 px-3.5 text-left transition-colors hover:border-gr-400 md:flex"
+          className={cn(
+            'group mx-auto hidden h-10 w-full max-w-[560px] items-center gap-2.5 rounded-lg border px-3.5 text-left transition-colors md:flex',
+            onBrand ? 'border-transparent bg-bg-100/70 hover:bg-bg-100' : 'border-line-100 bg-bg-100 hover:border-gr-400',
+          )}
         >
-          <Search size={18} className="shrink-0 text-gr-300 group-hover:text-gr-200" />
-          <span className="flex-1 truncate text-caption-lg-400 text-gr-300">프롬프트를 검색하세요</span>
-          <kbd className="rounded-md border border-line-100 bg-bg-100 px-1.5 py-0.5 font-sans text-caption text-gr-300">/</kbd>
+          <Search size={18} className={cn('shrink-0', onBrand ? 'text-gr-300' : 'text-gr-300 group-hover:text-gr-200')} />
+          <span className={cn('flex-1 truncate text-caption-lg-400', onBrand ? 'text-gr-300' : 'text-gr-300')}>프롬프트를 검색하세요</span>
+          <kbd
+            className={cn(
+              'rounded-md border px-1.5 py-0.5 font-sans text-caption',
+              onBrand ? 'border-line-100 bg-transparent text-gr-300' : 'border-line-100 bg-bg-100 text-gr-300',
+            )}
+          >
+            /
+          </kbd>
         </button>
 
         {/* 오른쪽 */}
@@ -106,7 +130,10 @@ const Header = () => {
             type="button"
             onClick={openSearch}
             aria-label="검색"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-gr-100 transition-colors hover:bg-bg-300 md:hidden"
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-full transition-colors md:hidden',
+              onBrand ? 'text-gr-100 hover:bg-black/5 dark:hover:bg-white/10' : 'text-gr-100 hover:bg-bg-300',
+            )}
           >
             <Search size={20} />
           </button>
@@ -114,15 +141,11 @@ const Header = () => {
           {!mounted ? (
             <div className="h-9 w-[68px]" />
           ) : isAuthenticated && user ? (
-            <AccountMenu nickname={user.nickname} isAdmin={isAdmin} />
+            <AccountMenu nickname={user.nickname} isAdmin={isAdmin} onBrand={onBrand} />
           ) : (
-            <button
-              type="button"
-              onClick={() => openLoginModal()}
-              className="h-9 rounded-md bg-primary px-4 text-caption-lg-500 text-white transition-opacity hover:opacity-90"
-            >
+            <Button size="sm" onClick={() => openLoginModal()} className="px-4">
               로그인
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -130,8 +153,8 @@ const Header = () => {
   );
 };
 
-// 계정 드롭다운: 북마크 / 계정 설정 / (관리자, 휴대폰에서만) 프롬프트 관리 / 로그아웃
-function AccountMenu({ nickname, isAdmin }: { nickname: string; isAdmin: boolean }) {
+// 계정 드롭다운: 북마크 / 계정 설정 / (관리자, 휴대폰에서만) 관리 / 로그아웃
+export function AccountMenu({ nickname, isAdmin, onBrand }: { nickname: string; isAdmin: boolean; onBrand?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const clearAuth = useAuthStore((s) => s.clearAuth);
@@ -177,13 +200,15 @@ function AccountMenu({ nickname, isAdmin }: { nickname: string; isAdmin: boolean
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          'flex h-9 max-w-[180px] items-center gap-1 rounded-md pl-3 pr-2 text-caption-lg-500 text-gr-100 transition-colors hover:bg-bg-300',
-          open && 'bg-bg-300',
+          'flex h-9 max-w-[180px] items-center gap-1 rounded-md pl-3 pr-2 text-caption-lg-500 transition-colors',
+          'text-gr-100',
+          onBrand ? 'hover:bg-black/5 dark:hover:bg-white/10' : 'hover:bg-bg-300',
+          open && (onBrand ? 'bg-black/5 dark:bg-white/10' : 'bg-bg-300'),
         )}
       >
         <span className="truncate">{nickname}</span>
         <span className="shrink-0 font-normal">님</span>
-        <ChevronDown size={16} className={cn('shrink-0 text-gr-200 transition-transform', open && 'rotate-180')} />
+        <ChevronDown size={16} className={cn('shrink-0', 'text-gr-200', 'transition-transform', open && 'rotate-180')} />
       </button>
 
       {open && (
@@ -199,7 +224,7 @@ function AccountMenu({ nickname, isAdmin }: { nickname: string; isAdmin: boolean
           </Link>
           {isAdmin && (
             <Link href="/admin/prompts" role="menuitem" className={cn(itemClass, 'md:hidden')}>
-              프롬프트 관리
+              관리
             </Link>
           )}
           <button type="button" role="menuitem" onClick={logout} className={cn(itemClass, 'text-gr-200')}>
@@ -212,3 +237,41 @@ function AccountMenu({ nickname, isAdmin }: { nickname: string; isAdmin: boolean
 }
 
 export { Header };
+
+export function KindMenu({ onBrand }: { onBrand?: boolean }) {
+  const kind = useUIStore((s) => s.promptKind);
+  const setKind = useUIStore((s) => s.setPromptKind);
+  const router = useRouter();
+  const pathname = usePathname();
+  const items = [
+    { key: 'image', label: '이미지' },
+    { key: 'text', label: '텍스트' },
+  ] as const;
+  return (
+    <>
+      {items.map((it) => {
+        const active = pathname === '/' && kind === it.key;
+        return (
+          <button
+            key={it.key}
+            type="button"
+            aria-current={active ? 'page' : undefined}
+            onClick={() => {
+              setKind(it.key);
+              if (pathname !== '/') router.push('/');
+              window.scrollTo({ top: 0 });
+            }}
+            className={cn(
+              'h-9 rounded-full px-2.5 text-body-500 transition-colors md:px-3',
+              active
+                ? 'font-semibold text-gr-100'
+                : 'text-gr-300 hover:text-gr-100',
+            )}
+          >
+            {it.label}
+          </button>
+        );
+      })}
+    </>
+  );
+}

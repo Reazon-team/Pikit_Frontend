@@ -11,7 +11,7 @@ const AUTOPLAY_MS = 5000;
 
 const toneClass: Record<NonNullable<Banner['tone']>, string> = {
   orange: 'bg-primary text-white',
-  dark: 'bg-gr-100 text-white',
+  dark: 'bg-ink text-white dark:bg-bg-300',
   cream: 'bg-primary-soft text-gr-100',
 };
 

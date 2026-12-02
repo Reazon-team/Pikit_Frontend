@@ -8,6 +8,9 @@ import type {
   PromptDetail,
   PromptListItem,
 } from '@/types';
+import { REAL_PROMPTS } from './mock-real-seed';
+
+const USE_REAL_SEED = process.env.NEXT_PUBLIC_MOCK_SEED === 'real';
 
 interface MockPrompt {
   id: number;
@@ -20,6 +23,8 @@ interface MockPrompt {
   visible: boolean;
   createdAt: string;
   category: string;
+  viewCount?: number;
+  type?: 'image' | 'text';
 }
 
 interface MockState {
@@ -70,14 +75,69 @@ const STYLES = [
 ];
 
 // 예시 프롬프트마다 주제 하나씩 (src/lib/categories.ts 의 key)
-const CATEGORY_OF = ['character', 'profile', 'character', 'character', 'family', 'character', 'profile', 'profile', 'couple', 'kids', 'profile', 'pet'];
+const CATEGORY_OF = ['character', 'character', 'character', 'character', 'person', 'character', 'etc', 'person', 'person', 'etc', 'person', 'pet'];
 
 const COPY_COUNTS = [672, 552, 455, 391, 1204, 318, 207, 846, 133, 96, 58, 21];
 
+// 텍스트 프롬프트 예시 2개 (화면 확인용, 진짜 데이터 아님)
+const SAMPLE_TEXT_PROMPTS = (startId: number): MockPrompt[] => [
+  {
+    id: startId,
+    title: '[예시] 2026 신년 운세 프롬프트',
+    promptText: `너는 30년 경력의 명리학 상담가야. 아래 정보를 보고 2026년 한 해 운세를 알려줘.
+
+- 생년월일: (예: 1995년 3월 14일)
+- 태어난 시간: (모르면 '모름')
+- 성별:
+
+1. 올해 전체 흐름을 한 문장으로 요약
+2. 일·돈·연애·건강을 각각 3줄씩
+3. 좋은 달과 조심할 달
+4. 올해 행운의 색과 숫자
+
+말투는 따뜻하게, 너무 겁주지 말고 현실적인 조언을 섞어줘.`,
+    beforeImageUrl: '',
+    afterImageUrl: '',
+    copyCount: 86,
+    bookmarkCount: 9,
+    viewCount: 412,
+    visible: true,
+    createdAt: '2026-11-28T09:00:00',
+    category: 'etc',
+    type: 'text',
+  },
+  {
+    id: startId + 1,
+    title: '[예시] 오늘의 타로 한 장 프롬프트',
+    promptText: `너는 친절한 타로 리더야. 내가 고민을 한 줄로 말하면, 메이저 아르카나 22장 중 한 장을 뽑았다고 가정하고 풀이해줘.
+
+고민: (여기에 입력)
+
+- 뽑은 카드 이름과 그림 설명
+- 지금 상황에 대한 해석 3줄
+- 오늘 바로 해볼 수 있는 행동 1가지
+
+마지막에 한 줄 응원 문장으로 마무리해줘.`,
+    beforeImageUrl: '',
+    afterImageUrl: '',
+    copyCount: 41,
+    bookmarkCount: 4,
+    viewCount: 198,
+    visible: true,
+    createdAt: '2026-11-30T09:00:00',
+    category: 'etc',
+    type: 'text',
+  },
+];
+
 function initialState(): MockState {
+  if (USE_REAL_SEED) {
+    const prompts: MockPrompt[] = [...REAL_PROMPTS, ...SAMPLE_TEXT_PROMPTS(1000)];
+    return { prompts, bookmarks: [], nextId: Math.max(...prompts.map((p) => p.id)) + 1 };
+  }
   const now = Date.now();
   return {
-    prompts: TITLES.map((title, i) => ({
+    prompts: [...TITLES.map((title, i): MockPrompt => ({
       id: i + 1,
       title,
       promptText: PROMPT_BODY(STYLES[i]),
@@ -88,13 +148,13 @@ function initialState(): MockState {
       visible: true,
       createdAt: new Date(now - i * 86400000 * 2).toISOString(),
       category: CATEGORY_OF[i],
-    })),
+    })), ...SAMPLE_TEXT_PROMPTS(1000)],
     bookmarks: [5, 8],
-    nextId: TITLES.length + 1,
+    nextId: 1000 + 3,
   };
 }
 
-const STORAGE_KEY = 'pikit-mock-v3';
+const STORAGE_KEY = USE_REAL_SEED ? 'pikit-mock-real-v3' : 'pikit-mock-v5';
 
 function load(): MockState {
   if (typeof window === 'undefined') return initialState();
@@ -123,18 +183,20 @@ function toListItem(p: MockPrompt, state: MockState, loggedIn: boolean): PromptL
   return {
     id: p.id,
     title: p.title,
-    description: null,
+    // 텍스트 프롬프트는 카드에 본문 앞부분을 보여 준다
+    description: p.type === 'text' ? p.promptText.slice(0, 160) : null,
     beforeImageUrl: p.beforeImageUrl,
     afterImageUrl: p.afterImageUrl,
     aiModel: null,
     copyCount: p.copyCount,
     likeCount: 0,
     bookmarkCount: p.bookmarkCount,
-    viewCount: p.copyCount * 7 + 40,
+    viewCount: p.viewCount ?? p.copyCount * 7 + 40,
     author: { userId: 1, nickname: 'pikit' },
     createdAt: p.createdAt,
     isLiked: false,
     isBookmarked: loggedIn && state.bookmarks.includes(p.id),
+    type: p.type ?? 'image',
   };
 }
 
@@ -149,6 +211,7 @@ function toAdmin(p: MockPrompt): PromptAdminItem {
     copyCount: p.copyCount,
     createdAt: p.createdAt,
     category: p.category,
+    type: p.type ?? 'image',
   };
 }
 
@@ -248,12 +311,16 @@ export async function mockRequest<T>(endpoint: string, options: RequestInit = {}
   // ── 프롬프트 ──
   if (path === '/api/prompts' && method === 'GET') {
     const cat = q.get('category');
-    const list = cat ? visible.filter((p) => p.category === cat) : visible;
+    const type = q.get('type');
+    let list = cat ? visible.filter((p) => p.category === cat) : visible;
+    if (type) list = list.filter((p) => (p.type ?? 'image') === type);
     return done(paginate(sortPrompts(list, q.get('sort')).map(item), page, size(16)));
   }
   if (path === '/api/prompts/popular') {
     const limit = Number(q.get('limit') ?? 10);
-    return done(sortPrompts(visible, 'popular').slice(0, limit).map(item));
+    // 메인 맨 위 큰 사진용이라 이미지 프롬프트만
+    const images = visible.filter((p) => (p.type ?? 'image') === 'image');
+    return done(sortPrompts(images, 'popular').slice(0, limit).map(item));
   }
   if (path === '/api/prompts/suggest' || path === '/api/prompts/search') {
     const kw = (q.get('q') ?? '').toLowerCase();
@@ -270,7 +337,7 @@ export async function mockRequest<T>(endpoint: string, options: RequestInit = {}
         ...item(p),
         promptText: p.promptText,
         instagramUrl: null,
-        viewCount: p.copyCount * 7 + 40,
+        viewCount: p.viewCount ?? p.copyCount * 7 + 40,
         updatedAt: p.createdAt,
       };
       return done(detail);
@@ -304,7 +371,8 @@ export async function mockRequest<T>(endpoint: string, options: RequestInit = {}
       copyCount: 0,
       bookmarkCount: 0,
       createdAt: new Date().toISOString(),
-      category: body.category ?? 'profile',
+      category: body.category ?? 'etc',
+      type: body.type ?? 'image',
     };
     state.prompts.unshift(p);
     return done(toAdmin(p));
@@ -329,6 +397,7 @@ export async function mockRequest<T>(endpoint: string, options: RequestInit = {}
       afterImageUrl: body.afterImageUrl,
       visible: body.visible,
       category: body.category ?? p.category,
+      type: body.type ?? p.type,
     });
     return done(toAdmin(p));
   }

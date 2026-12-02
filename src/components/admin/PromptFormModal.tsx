@@ -5,6 +5,9 @@ import { ImagePlus, X } from 'lucide-react';
 import Modal from '@/components/common/Modal';
 import TextField from '@/components/ui/TextField';
 import Switch from '@/components/ui/Switch';
+import Button from '@/components/ui/Button';
+import IconButton from '@/components/ui/IconButton';
+import Chip from '@/components/ui/Chip';
 import { adminApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useToastStore } from '@/stores/toastStore';
@@ -31,6 +34,8 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
   const [promptText, setPromptText] = useState(initialData?.promptText ?? '');
   const [visible, setVisible] = useState(initialData?.visible ?? true);
   const [category, setCategory] = useState(initialData?.category ?? '');
+  const [type, setType] = useState<'image' | 'text'>(initialData?.type ?? 'image');
+  const isText = type === 'text';
   const [uploading, setUploading] = useState<{ before: boolean; after: boolean }>({ before: false, after: false });
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -62,15 +67,19 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
   const submit = async () => {
     const next: Errors = {};
     if (!title.trim()) next.title = '제목을 입력해주세요.';
-    if (!category) next.category = '주제를 골라주세요.';
-    if (!beforeImageUrl || !afterImageUrl) next.images = '전 이미지와 후 이미지를 모두 올려주세요.';
+    // 텍스트는 주제가 없고(아직 '전체'뿐) 카드용 이미지 한 장만 받는다
+    if (!isText && !category) next.category = '주제를 골라주세요.';
+    if (!isText && (!beforeImageUrl || !afterImageUrl)) next.images = '전 이미지와 후 이미지를 모두 올려주세요.';
+    if (isText && !afterImageUrl) next.images = '카드에 보여 줄 이미지를 올려주세요.';
     if (!promptText.trim()) next.promptText = '프롬프트를 입력해주세요.';
     setErrors(next);
     if (Object.keys(next).length) return;
 
     setSubmitting(true);
     try {
-      const payload = { title: title.trim(), category, beforeImageUrl, afterImageUrl, promptText, visible };
+      const payload = isText
+        ? { type, title: title.trim(), category: 'etc', beforeImageUrl: '', afterImageUrl, promptText, visible }
+        : { type, title: title.trim(), category, beforeImageUrl, afterImageUrl, promptText, visible };
       if (mode === 'create') await adminApi.createPrompt(payload);
       else await adminApi.updatePrompt(initialData!.id, payload);
       showToast(mode === 'create' ? '프롬프트를 등록했어요' : '프롬프트를 수정했어요');
@@ -93,9 +102,34 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
 
       <div className="flex-1 overflow-y-auto px-6 pb-4 pt-3">
         <div className="flex flex-col gap-5">
+          <div>
+            <p className="mb-2 text-caption-lg-500 text-gr-100">종류</p>
+            <div role="radiogroup" aria-label="종류" className="flex gap-1.5">
+              {(
+                [
+                  { key: 'image', label: '이미지' },
+                  { key: 'text', label: '텍스트' },
+                ] as const
+              ).map((o) => (
+                <Chip
+                  key={o.key}
+                  role="radio"
+                  aria-checked={type === o.key}
+                  selected={type === o.key}
+                  onClick={() => {
+                    setType(o.key);
+                    setErrors((x) => ({ ...x, category: undefined, images: undefined }));
+                  }}
+                >
+                  {o.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
           <TextField
             label="프롬프트 제목"
-            placeholder="예: 지브리풍 가족사진"
+            placeholder={isText ? '예: 2026 신년 운세' : '예: 지브리풍 가족사진'}
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
@@ -104,47 +138,51 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
             error={errors.title}
           />
 
+          {!isText && (
+            <>
           <div>
-            <p className="mb-1.5 text-caption-lg-500 text-gr-100">주제</p>
+            <p className="mb-2 text-caption-lg-500 text-gr-100">주제</p>
             <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.filter((c) => c.key !== ALL_CATEGORY).map(({ key, label, icon: Icon }) => (
-                <button
+              {CATEGORIES.filter((c) => c.key !== ALL_CATEGORY).map(({ key, label }) => (
+                <Chip
                   key={key}
-                  type="button"
-                  aria-pressed={category === key}
+                  selected={category === key}
                   onClick={() => {
                     setCategory(key);
                     setErrors((x) => ({ ...x, category: undefined }));
                   }}
-                  className={cn(
-                    'flex h-9 items-center gap-1.5 rounded-full border px-3 text-caption-lg-500 transition-colors',
-                    category === key
-                      ? 'border-primary bg-primary-soft text-primary'
-                      : 'border-line-100 text-gr-200 hover:bg-bg-200 hover:text-gr-100',
-                  )}
                 >
-                  <Icon size={16} />
                   {label}
-                </button>
+                </Chip>
               ))}
             </div>
             {errors.category && <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.category}</p>}
           </div>
 
           <div>
-            <p className="mb-1.5 text-caption-lg-500 text-gr-100">이미지</p>
+            <p className="mb-2 text-caption-lg-500 text-gr-100">이미지</p>
             <div className="grid grid-cols-2 gap-3">
               <ImageDrop label="전 이미지" url={beforeImageUrl} uploading={uploading.before} invalid={!!errors.images && !beforeImageUrl}
                 onFile={(f) => upload(f, 'before')} onClear={() => setBefore('')} />
               <ImageDrop label="후 이미지" url={afterImageUrl} uploading={uploading.after} invalid={!!errors.images && !afterImageUrl}
                 onFile={(f) => upload(f, 'after')} onClear={() => setAfter('')} />
             </div>
-            {errors.images ? (
-              <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.images}</p>
-            ) : (
-              <p className="mt-1.5 text-caption-lg-400 text-gr-300">끌어 놓거나 눌러서 올리세요. 한 장 2.5MB까지, 세로 3:4 권장</p>
-            )}
+            {errors.images && <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.images}</p>}
           </div>
+
+            </>
+          )}
+
+          {isText && (
+            <div>
+              <p className="mb-2 text-caption-lg-500 text-gr-100">카드 이미지</p>
+              <div className="w-1/2 pr-1.5">
+                <ImageDrop label="카드 이미지" url={afterImageUrl} uploading={uploading.after} invalid={!!errors.images && !afterImageUrl}
+                  onFile={(f) => upload(f, 'after')} onClear={() => setAfter('')} />
+              </div>
+              {errors.images && <p className="mt-1.5 text-caption-lg-400 text-danger">{errors.images}</p>}
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="prompt-text" className="text-caption-lg-500 text-gr-100">프롬프트</label>
@@ -166,28 +204,21 @@ export default function PromptFormModal({ mode, initialData, onClose, onSuccess 
             {errors.promptText && <p className="text-caption-lg-400 text-danger">{errors.promptText}</p>}
           </div>
 
-          <div className="flex items-center justify-between rounded-xl bg-bg-200 px-4 py-3">
-            <div>
-              <p className="text-caption-lg-500 text-gr-100">노출</p>
-              <p className="text-caption text-gr-300">끄면 메인·검색·북마크에서 보이지 않아요.</p>
-            </div>
+          <div className="flex items-center justify-between">
+            <p className="text-caption-lg-500 text-gr-100">노출</p>
             <Switch checked={visible} onChange={setVisible} label="노출" />
           </div>
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-line-100 px-6 py-4">
-        <button type="button" onClick={onClose} className="h-11 rounded-md px-4 text-caption-lg-500 text-gr-200 hover:bg-bg-300 hover:text-gr-100">
+      {/* 창 아래 버튼 규칙: 취소(테두리) + 확인(주황), 같은 너비 48px */}
+      <div className="grid grid-cols-2 gap-2 border-t border-line-100 px-6 py-4">
+        <Button variant="secondary" size="lg" onClick={onClose}>
           취소
-        </button>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={submitting || uploading.before || uploading.after}
-          className="h-11 rounded-md bg-primary px-6 text-caption-lg-500 text-white hover:opacity-90 disabled:opacity-50"
-        >
-          {mode === 'create' ? '등록' : '저장'}
-        </button>
+        </Button>
+        <Button size="lg" onClick={submit} disabled={submitting || uploading.before || uploading.after}>
+          {submitting ? '저장 중…' : mode === 'create' ? '등록' : '저장'}
+        </Button>
       </div>
     </Modal>
   );
@@ -212,18 +243,13 @@ function ImageDrop({
 
   return (
     <div>
-      <p className="mb-1 text-caption text-gr-200">{label}</p>
+      <p className="mb-1.5 text-caption text-gr-300">{label}</p>
       {url ? (
-        <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-bg-300">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-bg-300">
           <img src={url} alt={`${label} 미리보기`} className="h-full w-full object-cover" />
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label={`${label} 지우기`}
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/70"
-          >
+          <IconButton variant="float" label={`${label} 지우기`} onClick={onClear} className="absolute right-2 top-2">
             <X size={16} />
-          </button>
+          </IconButton>
         </div>
       ) : (
         <label
@@ -239,7 +265,7 @@ function ImageDrop({
             if (f) onFile(f);
           }}
           className={cn(
-            'flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-gr-300 transition-colors',
+            'flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-gr-300 transition-colors',
             over ? 'border-primary bg-primary-soft text-primary' : invalid ? 'border-danger' : 'border-line-100 hover:border-gr-400 hover:text-gr-200',
             uploading && 'pointer-events-none',
           )}
@@ -248,7 +274,7 @@ function ImageDrop({
             <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           ) : (
             <>
-              <ImagePlus size={26} />
+              <ImagePlus size={22} />
               <span className="text-caption-lg-500">{over ? '여기에 놓기' : '이미지 올리기'}</span>
             </>
           )}

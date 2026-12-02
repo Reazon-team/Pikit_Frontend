@@ -1,10 +1,17 @@
 @import 'tailwindcss';
 
+/* 다크 모드: <html data-theme="dark"> 일 때. dark:hidden 처럼 쓴다 */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @theme {
   /* Primary */
   --color-primary: #ff6B03;
   --color-primary-light: #ffc89a;
   --color-primary-soft: #fff5ec;
+  --color-primary-tint: #ffeedf;
+
+  /* 테마와 상관없이 늘 어두운 색 (배너·토스트·사진 위 버튼 글자) */
+  --color-ink: #111111;
 
   /* Gray Scale */
   --color-gr-100: #111111;
@@ -84,6 +91,27 @@
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+/* 다크 모드 색: 글자 회색은 뒤집고, 바탕은 어두운 회색 단계로 */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-primary-soft: #2b1a0d;
+  --color-primary-tint: #2a1a0e;
+  --color-gr-100: #f3f3f3;
+  --color-gr-200: #b0b0b0;
+  --color-gr-300: #7a7a7a;
+  --color-gr-400: #4d4d4d;
+  --color-gr-500: #2e2e2e;
+  --color-bg-100: #121212;
+  --color-bg-200: #1a1a1a;
+  --color-bg-300: #232323;
+  --color-line-100: #2c2c2c;
+}
+
+body {
+  background: var(--color-bg-100);
+  color: var(--color-gr-100);
+}
 
 .skeleton {
   background: linear-gradient(90deg, var(--color-bg-300) 25%, var(--color-bg-200) 37%, var(--color-bg-300) 63%);

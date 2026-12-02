@@ -29,3 +29,17 @@ const twMerge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+// 서버에 겹겹이 저장된 HTML 문자(&amp;amp;#39; 등)를 원래 글자로. 보여 줄 때와 복사할 때 쓴다.
+export function decodeEntities(input: string): string {
+  let s = input;
+  for (let i = 0; i < 5 && /&(amp|lt|gt|quot|#39|#x27|apos);/.test(s); i++) {
+    s = s
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&(#39|#x27|apos);/g, "'");
+  }
+  return s;
+}

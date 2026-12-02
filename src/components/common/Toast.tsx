@@ -18,7 +18,7 @@ export default function Toast() {
       className="fixed bottom-6 left-1/2 z-[200] w-[calc(100%-32px)] max-w-[420px] animate-[toast-in_.2s_ease-out] md:bottom-8"
       style={{ transform: 'translateX(-50%)' }}
     >
-      <div className="rounded-xl bg-gr-100 px-4 py-3 text-white shadow-[0_8px_24px_rgba(0,0,0,.18)]">
+      <div className="rounded-xl bg-ink px-4 py-3 text-white dark:border dark:border-line-100 dark:bg-bg-300 shadow-[0_8px_24px_rgba(0,0,0,.18)]">
         <div className="flex items-center gap-2.5">
           {isError ? (
             <CircleAlert size={18} className="shrink-0 text-[#ff8a80]" />

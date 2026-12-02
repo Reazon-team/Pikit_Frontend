@@ -1,0 +1,30 @@
+// pikit.life 에 실제로 올라가 있는 프롬프트를 복사해 둔 것 (2026-12-02 기준). NEXT_PUBLIC_MOCK_SEED=real 일 때 가짜 데이터 대신 쓴다.
+// 화면에서 누르는 복사·북마크는 이 사본에만 기록되고 실제 서버에는 가지 않는다.
+export const REAL_PROMPTS = [
+  {
+    "id": 103,
+    "title": "LCK 밴픽 화면 프롬프트",
+    "promptText": "Use the uploaded image as the identity reference.\nThe uploaded person&amp;amp;amp;#39;s facial identity is the highest priority.\n\nPreserve the exact facial identity from the reference photo, including eye shape, eyebrows, nose, lips, jawline, cheekbones, facial proportions, skin texture, and overall appearance.\nThe generated person must be instantly recognizable as the same individual.\nDo not redesign, beautify, or replace the face with another person.\nOnly allow natural changes in head angle, gaze direction, facial expression, hairstyle movement, and lighting.\n\nCreate an ultra-realistic professional League of Legends esports broadcast scene during an official LCK match.\nThe player is a starting member of T1, sitting on the official T1 esports stage during Champion Select.\n\nThe player wears an authentic T1 professional esports jersey in red and black with premium fabric, realistic stitching, sponsor-style graphics, and a genuine professional esports appearance.\nThe uniform must look clean, realistic, and high quality.\n\nThe player is wearing a professional gaming headset with a microphone and is sitting in a professional gaming chair.\nA gaming monitor, mechanical keyboard, and gaming mouse are positioned naturally on the desk.\n\nThe facial expression is calm, focused, serious, and highly concentrated, just before the match begins.\n\nCamera style should resemble an official LCK player camera:\nbroadcast production,\nslightly above eye level,\nmedium close-up,\ncinematic composition,\nprofessional esports photography.\n\nThe background is an official esports arena with T1-themed red lighting, LED stage effects, blurred audience, production lighting, and a realistic championship atmosphere.\n\nThe monitor displays an authentic professional League of Legends Champion Select screen.\n\nVERY IMPORTANT:\nOnly use REAL League of Legends champions.\nChampion portraits must accurately resemble Riot Games official splash arts.\nDo not invent champions.\nDo not create fake splash arts.\nDo not distort champion portraits.\nDo not merge champions.\nDo not duplicate champions.\nChampion portraits must remain sharp, recognizable, clean, and consistent with the official game artwork.\n\nThe draft interface should resemble an authentic LCK tournament Champion Select broadcast with a clean, premium esports production style.\nNo broken UI.\nNo corrupted champion icons.\nNo unreadable text.\nNo AI artifacts.\n\nThe overall image should look like a real screenshot captured from an official LCK live broadcast featuring a T1 player during Champion Select.\n\nUltra photorealistic.\nSports photography.\nProfessional esports broadcast.\nSony A1.\n85mm lens.\nNatural skin texture.\nRealistic lighting.\nHDR.\nExtremely detailed.\n8K quality.\n\nNegative prompt:\nanime, cartoon, illustration, CGI, 3D render, low quality, blurry, bad anatomy, deformed face, different identity, duplicate face, incorrect eyes, bad hands, extra fingers, fake champion, broken splash art, distorted champion portraits, duplicated champions, broken League of Legends UI, corrupted draft interface, unreadable text, gibberish, watermark, logo distortion, AI artifacts, oversharpening, plastic skin.",
+    "beforeImageUrl": "https://pub-0647bd82b1fe475bb2b0cdd9d0d95046.r2.dev/prompts/805095ae-0346-4d8e-a6bd-85eeb461c066.png",
+    "afterImageUrl": "https://pub-0647bd82b1fe475bb2b0cdd9d0d95046.r2.dev/prompts/97d2d8f1-2320-4151-b41b-a11fd2bcfecc.png",
+    "copyCount": 114,
+    "bookmarkCount": 0,
+    "viewCount": 40,
+    "visible": true,
+    "createdAt": "2026-07-01T05:25:20.781631",
+    "category": "character"
+  },
+  {
+    "id": 101,
+    "title": "헤이세이 코갸루 프롬프트",
+    "promptText": "Transform the uploaded photo into an authentic Heisei-era Japanese school gyaru (kogyaru) portrait while preserving the exact identity of the original person. Maintain the original facial structure, skin texture, facial proportions, eye spacing, nose shape, ethnicity, age, and all recognizable features.\n\nClassic Shibuya kogyaru fashion from the late 2000s and early 2010s, strong gyaru styling, ash-blonde dyed hair with volume, teased crown, loose curls, side bangs, decorative hair clips and ribbons.\n\nAuthentic gyaru makeup: large circle lenses, noticeably enlarged sparkling eyes, thick upper lashes, prominent lower lashes, soft droopy-eye effect, white under-eye highlight (namidabukuro), defined eyeliner, glossy nude-pink lips, visible gyaru makeup details, youthful kawaii expression.\n\nWearing a Japanese high school uniform: oversized white shirt, loose necktie or ribbon, plaid pleated mini skirt, oversized cardigan tied around the waist, loose slouch socks reaching below the knees, chunky black loafers, layered bracelets, rings, necklaces, school-bag accessories.\n\nCasual Shibuya street snapshot atmosphere, sitting naturally with a confident cute gyaru attitude, candid fashion photo, trendy Tokyo youth culture, friend-group gyaru aesthetic, rebellious yet fashionable.\n\nNatural outdoor lighting, realistic skin texture, authentic street photography, shallow depth of field, 85mm lens, highly detailed, photorealistic, masterpiece quality.\n\nStrong Heisei gyaru styling emphasis, authentic kogyaru fashion, not modern minimalist makeup, not luxury fashion editorial, unmistakably Japanese gyaru street style.",
+    "beforeImageUrl": "https://pub-0647bd82b1fe475bb2b0cdd9d0d95046.r2.dev/prompts/fdcb6cc9-b59f-4de9-aad0-6d06213faccb.png",
+    "afterImageUrl": "https://pub-0647bd82b1fe475bb2b0cdd9d0d95046.r2.dev/prompts/def840a5-d08a-4a0b-b089-e95022304ce1.png",
+    "copyCount": 12,
+    "bookmarkCount": 0,
+    "viewCount": 39,
+    "visible": true,
+    "createdAt": "2026-06-24T06:37:30.273451",
+    "category": "person"
+  }
+];

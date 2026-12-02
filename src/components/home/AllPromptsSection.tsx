@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PromptListItem, PromptSort } from '@/types';
 import { promptApi } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import PromptCard from '@/components/cards/PromptCard';
 import PromptCardSkeleton, { PromptGridSkeleton } from '@/components/skeletons/PromptCardSkeleton';
 import SlowServerNotice from '@/components/common/SlowServerNotice';
@@ -11,10 +12,18 @@ import SortMenu from './SortMenu';
 import { ALL_CATEGORY, CATEGORIES } from '@/lib/categories';
 
 const PAGE_SIZE = 16;
-const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4';
+const GRID = 'grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10';
 
 // 전체 프롬프트 (기획서 7.2): 제목 + 정렬만. 스크롤하면 자동으로 더 불러온다.
-export default function AllPromptsSection() {
+// showCategories=false: 홈에서는 이미지·텍스트가 섞여 나오므로 주제 칩을 숨긴다 (정렬만)
+// kindType: 'image' / 'text' 면 그 종류만, 없으면(홈) 둘 다
+export default function AllPromptsSection({
+  showCategories = true,
+  kindType,
+}: {
+  showCategories?: boolean;
+  kindType?: 'image' | 'text';
+}) {
   const [sort, setSort] = useState<Extract<PromptSort, 'popular' | 'latest'>>('popular');
   const [category, setCategory] = useState(ALL_CATEGORY);
   const [items, setItems] = useState<PromptListItem[]>([]);
@@ -31,7 +40,7 @@ export default function AllPromptsSection() {
       setLoading(true);
       setError(false);
       try {
-        const res = await promptApi.list({ sort, category, page: nextPage, size: PAGE_SIZE });
+        const res = await promptApi.list({ sort, category, type: kindType, page: nextPage, size: PAGE_SIZE });
         if (id !== requestId.current) return;
         setItems((prev) => (reset ? res.content : [...prev, ...res.content]));
         setPage(nextPage);
@@ -42,7 +51,7 @@ export default function AllPromptsSection() {
         if (id === requestId.current) setLoading(false);
       }
     },
-    [sort, category],
+    [sort, category, kindType],
   );
 
   useEffect(() => {
@@ -66,10 +75,23 @@ export default function AllPromptsSection() {
   return (
     <section id="all-prompts" className="mx-auto max-w-[1280px] scroll-mt-16 px-4 md:px-6">
       {/* 주제 + 정렬 */}
-      <h2 className="sr-only">프롬프트 목록</h2>
-      <div className="flex flex-col gap-3 pb-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:pb-6">
-      <CategoryTabs value={category} onChange={setCategory} />
-      <div className="flex shrink-0 items-center justify-end">
+      {showCategories && <h2 className="sr-only">프롬프트 목록</h2>}
+      <div
+        className={cn(
+          // 주제 칩(옆으로 밀림) + 정렬을 휴대폰에서도 한 줄로
+          'flex items-center justify-between gap-2 pb-4 lg:gap-6 lg:pb-6',
+        )}
+      >
+      {/* 홈: 주제 칩 대신 왼쪽에 제목 */}
+      {!showCategories && <h2 className="text-heading-md text-gr-100 md:text-heading-lg">전체 프롬프트</h2>}
+      {showCategories && (
+        <CategoryTabs
+          value={category}
+          onChange={setCategory}
+          options={kindType === 'text' ? CATEGORIES.filter((c) => c.key === ALL_CATEGORY) : undefined}
+        />
+      )}
+      <div className="ml-auto flex shrink-0 items-center justify-end">
         <SortMenu value={sort} onChange={setSort} />
       </div>
       </div>
@@ -94,9 +116,7 @@ export default function AllPromptsSection() {
           </div>
         ) : items.length === 0 ? (
           <p className="py-24 text-center text-body-400 text-gr-200">
-            {category === ALL_CATEGORY
-              ? '아직 등록된 프롬프트가 없어요'
-              : `아직 ‘${CATEGORIES.find((c) => c.key === category)?.label}’ 프롬프트가 없어요`}
+            아직 프롬프트가 없어요
           </p>
         ) : (
           <div className={GRID}>

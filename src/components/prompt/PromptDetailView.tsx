@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Bookmark, Check, ChevronDown, Copy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bookmark, Check, Copy } from 'lucide-react';
 import { BeforeAfterSlider } from '@/components/ui/BeforeAfterSlider';
 import PromptDetailSkeleton from '@/components/skeletons/PromptDetailSkeleton';
 import { promptApi } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, decodeEntities } from '@/lib/utils';
 import type { PromptDetail } from '@/types';
 import { usePatchedPrompt } from '@/stores/promptStore';
 import { usePromptActions } from '@/hooks/usePromptActions';
@@ -53,15 +53,9 @@ function Loaded({ data, inModal }: { data: PromptDetail; inModal?: boolean }) {
   const prompt = usePatchedPrompt(data);
   const { copy, toggleBookmark } = usePromptActions();
   const [copied, setCopied] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
-  const textRef = useRef<HTMLDivElement>(null);
-  const text = prompt.promptText || prompt.description || '';
-
-  useEffect(() => {
-    const el = textRef.current;
-    if (el) setOverflowing(el.scrollHeight > el.clientHeight + 4);
-  }, [text]);
+  const text = decodeEntities(prompt.promptText || prompt.description || '');
+  const isText = prompt.type === 'text';
+  const hasImage = !isText || !!prompt.afterImageUrl;
 
   const handleCopy = async () => {
     if (await copy(prompt.id, text)) {
@@ -71,49 +65,41 @@ function Loaded({ data, inModal }: { data: PromptDetail; inModal?: boolean }) {
   };
 
   return (
-    <div className="grid md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      {/* 왼쪽: 전·후 비교 */}
-      <div className="relative aspect-[4/5] w-full bg-bg-300 md:aspect-auto md:min-h-[560px]">
-        <BeforeAfterSlider beforeImageUrl={prompt.beforeImageUrl} afterImageUrl={prompt.afterImageUrl} />
-      </div>
+    // 사진 칸은 목록 카드와 같은 4:3. 왼쪽 사진 칸을 넓게(남는 폭은 오른쪽 340px).
+    // 오른쪽은 사진 높이에 맞추고, 본문은 상자 안에서 스크롤한다.
+    // 텍스트 프롬프트: 왼쪽에 카드 이미지 한 장(비교 없음). 이미지가 없으면 한 칸만
+    <div className={cn('grid', hasImage && 'md:grid-cols-[minmax(0,1fr)_340px]')}>
+      {/* 왼쪽: 전·후 비교 / 텍스트는 이미지 한 장 */}
+      {!isText ? (
+        <div className="relative aspect-[4/3] w-full bg-bg-300">
+          <BeforeAfterSlider beforeImageUrl={prompt.beforeImageUrl} afterImageUrl={prompt.afterImageUrl} />
+        </div>
+      ) : prompt.afterImageUrl ? (
+        <div className="relative aspect-[4/3] w-full bg-bg-300">
+          <img src={prompt.afterImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        </div>
+      ) : null}
 
-      {/* 오른쪽: 제목 · 본문 · 버튼 */}
-      <div className="flex min-h-0 flex-col md:max-h-[88vh]">
-        <div className="flex-1 overflow-y-auto px-5 pt-5 md:px-7 md:pt-7">
-          <h2 id="prompt-detail-title" className={cn('text-heading-md text-gr-100 md:text-heading-lg', inModal && 'pr-10')}>
+      {/* 오른쪽: 제목 · 본문 · 버튼 (PC: 사진 높이 안에 꽉 차게) */}
+      <div className={cn('relative min-h-0', !hasImage && 'md:h-[min(560px,80vh)]')}>
+      <div className={cn('flex min-h-0 flex-col', hasImage ? 'md:absolute md:inset-0' : 'md:h-full')}>
+        <div className="flex min-h-0 flex-1 flex-col px-5 pt-5 md:px-6 md:pt-6">
+          <h2 id="prompt-detail-title" className={cn('text-heading-md text-gr-100 md:text-heading-s', inModal && 'pr-10')}>
             {prompt.title}
           </h2>
 
-          <div className="mt-4 rounded-xl border border-line-100 bg-bg-200">
-            <div className="flex items-center justify-between px-4 pt-3">
+          <div className="mb-5 mt-3 flex min-h-0 flex-1 flex-col rounded-xl border border-line-100 bg-bg-200 md:mb-4">
+            <div className="px-4 pt-3">
               <span className="text-caption-lg-500 text-gr-200">프롬프트</span>
             </div>
-            <div
-              ref={textRef}
-              className={cn(
-                'relative whitespace-pre-wrap break-words px-4 pb-4 pt-2 text-caption-lg-400 leading-[1.7] text-gr-100',
-                !expanded && 'max-h-[calc(1.7em*13+24px)] overflow-hidden',
-              )}
-            >
+            <div className="min-h-0 flex-1 whitespace-pre-wrap break-words px-4 pb-4 pt-2 text-caption-lg-400 leading-[1.7] text-gr-100 md:overflow-y-auto md:overscroll-contain">
               {text}
-              {!expanded && overflowing && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-bg-200 to-transparent" />
-              )}
             </div>
           </div>
-          {(overflowing || expanded) && (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="mt-2 flex items-center gap-1 text-caption-lg-500 text-gr-200 hover:text-gr-100"
-            >
-              {expanded ? '접기' : '전체 보기'}
-              <ChevronDown size={16} className={cn('transition-transform', expanded && 'rotate-180')} />
-            </button>
-          )}
         </div>
 
-        <div className="flex gap-2 border-t border-line-100 bg-bg-100 px-5 py-4 md:px-7 md:py-5">
+        {/* 휴대폰: 본문은 다 펼쳐 창 하나로만 스크롤, 저장·복사는 화면 아래에 붙어 있다 */}
+        <div className="sticky bottom-0 z-10 flex gap-2 bg-bg-100 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 md:static md:px-6 md:pb-4">
           <button
             type="button"
             onClick={() => toggleBookmark(prompt.id, prompt.isBookmarked, prompt.bookmarkCount)}
@@ -133,13 +119,14 @@ function Loaded({ data, inModal }: { data: PromptDetail; inModal?: boolean }) {
             onClick={handleCopy}
             className={cn(
               'flex h-12 flex-1 items-center justify-center gap-2 rounded-md text-body-600 text-white transition-all active:scale-[.99]',
-              copied ? 'bg-gr-100' : 'bg-primary hover:opacity-90',
+              copied ? 'bg-gr-100 text-bg-100' : 'bg-primary hover:opacity-90',
             )}
           >
             {copied ? <Check size={18} strokeWidth={2.5} /> : <Copy size={18} />}
             {copied ? '복사됨' : '프롬프트 복사'}
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

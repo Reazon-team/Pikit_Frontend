@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Bookmark } from 'lucide-react';
 import PromptCard from '@/components/cards/PromptCard';
 import { PromptGridSkeleton } from '@/components/skeletons/PromptCardSkeleton';
@@ -55,17 +54,12 @@ export default function BookmarksPage() {
       ) : items === null ? (
         <PromptGridSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState
-          icon={<Bookmark size={24} />}
-          title="아직 북마크한 프롬프트가 없어요"
-          action={
-            <Link href="/" className={primaryButtonClass}>
-              프롬프트 둘러보기
-            </Link>
-          }
-        />
+        // 메인 목록이 비었을 때와 같은 모양: 아이콘 없이 회색 글자만
+        <div className="flex flex-col items-center py-24 text-center">
+          <p className="text-body-400 text-gr-200">아직 북마크한 프롬프트가 없어요</p>
+        </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10">
           {items.map((p) => (
             <PromptCard key={p.id} prompt={p} onBookmarkChange={onBookmarkChange} />
           ))}

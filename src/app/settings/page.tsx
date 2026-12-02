@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserRound } from 'lucide-react';
 import TextField from '@/components/ui/TextField';
+import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import EmptyState, { primaryButtonClass } from '@/components/common/EmptyState';
 import { accountApi } from '@/lib/api';
@@ -62,8 +63,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const saveButton =
-  'h-12 shrink-0 rounded-md bg-primary px-5 text-caption-lg-500 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gr-400';
 
 function NicknameSection({ current }: { current: string }) {
   const [value, setValue] = useState(current);
@@ -105,9 +104,9 @@ function NicknameSection({ current }: { current: string }) {
           error={error}
           hint={`${value.length}/${NICKNAME_MAX}자`}
         />
-        <button type="submit" disabled={!changed || saving} className={saveButton}>
+        <Button type="submit" size="lg" disabled={!changed || saving}>
           저장
-        </button>
+        </Button>
       </form>
     </Section>
   );
@@ -156,9 +155,9 @@ function PasswordSection() {
           onChange={(e) => (setNext(e.target.value), clear('next'))} error={errors.next} hint="영문, 숫자, 특수문자 포함 8자 이상" />
         <TextField type="password" placeholder="새 비밀번호 확인" autoComplete="new-password" value={confirm}
           onChange={(e) => (setConfirm(e.target.value), clear('confirm'))} error={errors.confirm} />
-        <button type="submit" disabled={saving || !current || !next || !confirm} className={`${saveButton} mt-1 w-full`}>
+        <Button type="submit" size="lg" disabled={saving || !current || !next || !confirm} className="mt-1 w-full">
           비밀번호 변경
-        </button>
+        </Button>
       </form>
     </Section>
   );
