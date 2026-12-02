@@ -41,7 +41,6 @@ export function usePromptActions() {
         return false;
       }
       showToast('프롬프트를 복사했어요', 'success', {
-        description: 'ChatGPT에서 내 사진 1장을 올리고, 붙여 넣은 뒤 보내세요.',
         action: { label: 'ChatGPT 열기', href: CHATGPT_URL },
         duration: 4500,
       });

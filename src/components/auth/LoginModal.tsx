@@ -147,7 +147,7 @@ export default function LoginModal() {
             disabled={loading}
             className="mt-2 h-12 w-full rounded-md bg-primary text-body-600 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {loading ? '잠시만요…' : isSignup ? '가입하기' : '로그인'}
+            {loading ? (isSignup ? '가입 중…' : '로그인 중…') : isSignup ? '가입하기' : '로그인'}
           </button>
         </form>
 

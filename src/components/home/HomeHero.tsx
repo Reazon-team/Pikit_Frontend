@@ -141,12 +141,12 @@ function HeroText({ p, rank }: { p: PromptListItem; rank: number }) {
           {p.viewCount !== undefined && (
             <span className="flex items-center gap-1.5" title="확인한 사람">
               <Eye size={16} aria-hidden />
-              {formatCount(p.viewCount)}명
+              {formatCount(p.viewCount)}
             </span>
           )}
           <span className="flex items-center gap-1.5" title="복사한 사람">
             <Copy size={15} aria-hidden />
-            {formatCount(p.copyCount)}명
+            {formatCount(p.copyCount)}
           </span>
         </div>
       </div>
